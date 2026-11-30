@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [0.8.1](https://github.com/TRThurman/EXPRESSsuite/compare/0.8.0...0.8.1) (2026-11-30)
 
 ### Changes to the findings of an existing workspace
 
