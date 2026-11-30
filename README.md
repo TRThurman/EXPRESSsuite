@@ -224,11 +224,29 @@ Four surfaces that render the [annotated EXPRESS](https://github.com/metanorma/a
 
 ## Install
 
-### From a packaged `.vsix`
+### From the VS Code Marketplace
+
+In VS Code, open the Extensions view (Ctrl+Shift+X; ⇧⌘X on macOS), search for **EXPRESSsuite**
+and install the extension published by **TRThurman**, or run:
 
 ```
-code --install-extension expresssuite-0.4.0.vsix
+code --install-extension TRThurman.expresssuite
 ```
+
+### From a packaged `.vsix`
+
+Download `expresssuite-<version>.vsix` from the
+[GitHub Releases](https://github.com/TRThurman/EXPRESSsuite/releases) and install it in VS Code,
+with **Install from VSIX…** in the Extensions view's `...` menu, or:
+
+```
+code --install-extension expresssuite-<version>.vsix
+```
+
+Do not open the file by double-clicking it on Windows. Where Visual Studio is installed, Windows
+passes a `.vsix` to Visual Studio's VSIX Installer, which reports the package as not signed and
+stops with "One or more extensions are for Visual Studio Code. Try installing them in Visual
+Studio Code."
 
 The package installs as `TRThurman.expresssuite`. It does not replace or
 publish a new version under the NIST easyEXPRESS Marketplace identity.
