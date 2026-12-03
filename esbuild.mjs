@@ -36,15 +36,16 @@ async function writeOutCjsMarker() {
 }
 
 async function copyVendorAssets() {
-  // Plurimath/Opal and Asciidoctor.js need to be loaded as native ESM in the
+  // Asciidoctor.js (Opal-compiled) needs to be loaded as native ESM in the
   // webview; bundling via esbuild breaks Opal's runtime module loader (TypeError
   // "r2 is not a function" inside Opal.modules.parser). Webview controllers
   // load these via dynamic import() against the copied vendor URIs at runtime.
+  // Plurimath is not copied: no webview loads it. Math is converted on the
+  // host by src/extension/workers/plurimath-worker.ts, which require()s
+  // @plurimath/plurimath from node_modules.
   const assets = [
     ["node_modules/@asciidoctor/core/build/browser/index.js", "out/webview/vendor/asciidoctor.js"],
     ["node_modules/@asciidoctor/core/data/asciidoctor-default.css", "out/webview/vendor/asciidoctor.css"],
-    ["node_modules/@plurimath/plurimath/dist/index.js", "out/webview/vendor/plurimath/index.js"],
-    ["node_modules/@plurimath/plurimath/dist/plurimath-opal.js", "out/webview/vendor/plurimath/plurimath-opal.js"],
     ["node_modules/dompurify/dist/purify.es.mjs", "out/webview/vendor/dompurify.mjs"],
   ];
   for (const [src, dst] of assets) {
@@ -67,9 +68,10 @@ const watchPlugin = {
 // Extension host bundles (Node CJS, vscode + math renderers external).
 // - mathjax v4 uses runtime path resolution for dynamic component loading;
 //   bundling breaks that.
-// - @plurimath/plurimath ships an Opal-compiled blob that bloats the bundle
-//   from <1 MB to >4 MB and slows extension load; better to load from
-//   node_modules at runtime.
+// - @plurimath/plurimath (1.x, plurimath-ts) reads its grammar artifacts
+//   (JSON files of @plurimath/amath-ts, latexmath-ts and umath-ts) and the
+//   parsanol WASM parser through require() at runtime; bundling would also
+//   add several MB to the host bundle.
 // Both are loaded from node_modules at runtime — works in dev host and in
 // packaged .vsix because vsce includes node_modules of declared dependencies.
 const hostCtx = await esbuild.context({
