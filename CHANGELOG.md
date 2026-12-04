@@ -25,6 +25,19 @@
   rc7 682 (23 before). The long forms have none: a long form is written in
   the language of ISO 10303-11:1994 (Annex G.5), which has no `EXTENSIBLE`,
   `GENERIC_ENTITY` or `BASED_ON`.
+- **The alias statement takes a target with any number of qualifiers, and
+  its variable has the type of that target** (ISO 10303-11:2004 13.2:
+  `alias_stmt = ALIAS variable_id FOR general_ref { qualifier } ';' stmt
+  { stmt } END_ALIAS ';'`). Earlier releases required exactly one qualifier,
+  so `ALIAS v FOR x;` and `ALIAS v FOR x.a.b;` were syntax errors, and
+  linked the target to nothing, so `ALIAS v FOR x.a;` reported "A reference
+  could not be resolved." The target now binds to the parameter or variable
+  of the scope around the statement, never to the alias variable itself
+  (`ALIAS p FOR p.start;`); a reference through the variable, such as `v.x`,
+  resolves against the type of the qualified target, and an index on it is
+  checked against that type (12.6.1). The variable is visible only inside
+  the statement (10.3), so a reference to it after `END_ALIAS` is now
+  reported. SMRL v8 has no alias statement; its findings are unchanged.
 - **A reference outside the interfaces is reported for every kind of
   declaration** (issue 98). `reference-statement-missing` never checked a
   call of a function or a procedure: it tested the target against the wrong

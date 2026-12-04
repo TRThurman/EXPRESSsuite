@@ -17,6 +17,9 @@ import {
   TypeDefinition,
   Variable_id,
   isAssignment_stmt_body,
+  Alias_stmt,
+  isAlias_stmt,
+  Qualifier,
   isAttribute_qualifier,
   isBinaryExpression,
   isBuilt_in_constant_or_function,
@@ -177,7 +180,9 @@ export class ExpressP11ScopeProvider extends DefaultScopeProvider {
     const layers: Array<(outer: Scope) => Scope> = [];
     const localSymbols = AstUtils.getDocument(context.container).localSymbols;
     if (localSymbols) {
-      let current: AstNode | undefined = context.container;
+      // The target of an ALIAS binds in the scope around the statement, never to its own variable (13.2).
+      let current: AstNode | undefined =
+        isAlias_stmt(context.container) && context.property === "target" ? context.container.$container : context.container;
       do {
         if (localSymbols.has(current)) {
           const symbols = localSymbols.getStream(current).filter((description) => this.reflection.isSubtype(description.type, referenceType));
@@ -292,6 +297,10 @@ export class ExpressP11ScopeProvider extends DefaultScopeProvider {
       }
     }
 
+    if (isAlias_stmt(qualifier.$container)) {
+      return this.aliasChainType(qualifier.$container, qualifier.$containerIndex ?? 0, schema);
+    }
+
     if (isComplex_Primary_body(qualifier.$container) || isAssignment_stmt_body(qualifier.$container)) {
       const complexbody = qualifier.$container;
       const index = qualifier.$containerIndex ?? 0;
@@ -323,41 +332,47 @@ export class ExpressP11ScopeProvider extends DefaultScopeProvider {
           }
         }
       }
-      if (isQualifier(leftMember)) {
-        switch (leftMember.$type) {
-          case "Attribute_qualifier":
-            const attribute = (leftMember as Attribute_qualifier).target?.ref;
-
-            if (!attribute) break;
-            switch (attribute.$type) {
-              case "Redeclared_attribute":
-              case "Attribute_id":
-                if (!isExplicit_attr(attribute.$container) && !isDerived_attr(attribute.$container) && !isInverse_attr(attribute.$container))
-                  return empty;
-                const attr = attribute.$container;
-                const attributeType = this.typeContainer.resolveAttribute(attr);
-                if (attributeType.type === ExpressP11ParameterTypeResolutionType.EntityDefinition) {
-                  nodesInScope.push(...attributeType.value);
-                  nodesInScopeType = ScopeType.Entities;
-                }
-
-                break;
-            }
-            break;
-          case "Group_qualifier":
-            const entity = (leftMember as Group_qualifier).entity?.ref;
-
-            if (!isEntityDefinition(entity)) break;
-            if (entity) {
-              nodesInScope.push(entity);
-              nodesInScopeType = ScopeType.Entity;
-            }
-            break;
-        }
-      }
+      if (isQualifier(leftMember)) return this.qualifierMemberType(leftMember);
     }
 
     return { nodes: nodesInScope, type: nodesInScopeType };
+  }
+
+  /** The operand a qualifier leaves for the next one: the entities of an attribute's type, or the entity of a group reference. */
+  private qualifierMemberType(member: Qualifier): { nodes: AstNode[]; type: ScopeType } {
+    const empty = { nodes: [], type: ScopeType.Empty };
+    if (isAttribute_qualifier(member)) {
+      const attribute = member.target?.ref;
+      if (!attribute || (attribute.$type !== "Redeclared_attribute" && attribute.$type !== "Attribute_id")) return empty;
+      if (!isExplicit_attr(attribute.$container) && !isDerived_attr(attribute.$container) && !isInverse_attr(attribute.$container)) return empty;
+      const attributeType = this.typeContainer.resolveAttribute(attribute.$container);
+      if (attributeType.type === ExpressP11ParameterTypeResolutionType.EntityDefinition) return { nodes: attributeType.value, type: ScopeType.Entities };
+      return empty;
+    }
+    if (isGroup_qualifier(member)) {
+      const entity = member.entity?.ref;
+      return isEntityDefinition(entity) ? { nodes: [entity], type: ScopeType.Entity } : empty;
+    }
+    return empty;
+  }
+
+  /**
+   * ISO 10303-11:2004 13.2: the operand after an alias target and its first `end` qualifiers. Index
+   * qualifiers are stepped over as in `qualifierOperand`. A target that is itself an alias variable
+   * binds outside its own alias statement, so the chain moves outward and ends; `depth` guards it.
+   */
+  private aliasChainType(alias: Alias_stmt, end: number, schema: ExpressP11Schema, depth = 0): { nodes: AstNode[]; type: ScopeType } {
+    const empty = { nodes: [], type: ScopeType.Empty };
+    if (depth > 32) return empty;
+    let position = end - 1;
+    while (position >= 0 && isIndex_qualifier(alias.qualifiers[position])) position -= 1;
+    if (position >= 0) return this.qualifierMemberType(alias.qualifiers[position]);
+    const head = alias.target?.ref;
+    if (!head) return empty;
+    if (isVariable_id(head) && isAlias_stmt(head.$container)) {
+      return this.aliasChainType(head.$container, head.$container.qualifiers.length, schema, depth + 1);
+    }
+    return this.getSimpleScopeOptions(head, schema);
   }
 
   private resolveGroupQualifierScope(options: AstNode[], filter: string = "", longForm: boolean = false): Scope {
@@ -438,6 +453,9 @@ export class ExpressP11ScopeProvider extends DefaultScopeProvider {
         if (isVariable_id(variable) && isQuery_expression(variable.$container)) {
           const source = variable.$container.source;
           if (source.expression) return this.getSimpleExpressionType(source.expression, schema);
+        }
+        if (isVariable_id(variable) && isAlias_stmt(variable.$container)) {
+          return this.aliasChainType(variable.$container, variable.$container.qualifiers.length, schema);
         }
         return { nodes, type: ScopeType.Entities };
 
