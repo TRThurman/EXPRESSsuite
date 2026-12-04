@@ -62,6 +62,19 @@ names:
 The **Show Description** panel has a **Go to declaration** link under its
 heading for the same step from the rendered text.
 
+### From the EXPRESS to its description
+
+The **Go to Description** command (right-click menu or command palette) is
+the reverse step: with the cursor on a name in the EXPRESS, it opens the
+description block of that declaration after `END_SCHEMA;` and puts the cursor
+on its key, ready for editing. The name may be the declaration's own or a
+reference to it, also to a declaration of another file that the schema
+reaches through its interfaces; on an attribute or an enumeration item it
+goes to the block of that member. When the declaration has only a note or an
+example, the command goes there, and when a key is written in several files
+it lists them. **Show Description** renders the same block without leaving
+the EXPRESS.
+
 ### References and Rename with the descriptions
 
 **Find All References** (Shift+F12) and **Rename** (F2) include the
@@ -279,6 +292,7 @@ Open any `.exp` file with named-remark annotations (e.g. those in [wg12-step](ht
 |---|---|
 | Hover description | hover the cursor on any entity name |
 | Show Description | right-click → **Show Description** (or command palette) |
+| From the EXPRESS to its description block | right-click → **Go to Description** (or command palette) |
 | From a description to its EXPRESS | F12 in a description block after `END_SCHEMA;`, or **Go to declaration** in the Show Description panel |
 | References and Rename with the descriptions | Shift+F12 or F2 on a name, in the EXPRESS or in a key or cross-reference of a description block |
 | Type-ahead in a description block | type `(*"`, `.`, `<<express:` or `**` in a description block after `END_SCHEMA;` |
