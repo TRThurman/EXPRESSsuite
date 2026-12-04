@@ -32,6 +32,46 @@
   55 link an inherited attribute (46 one level up, 7 two, 2 three), 29
   another entity's attribute and 11 the entity's own.
 
+### Changes
+
+- **Math in the description preview is converted by Plurimath 1.0.2**
+  (`@plurimath/plurimath`, before 0.2.2), the native TypeScript implementation
+  that replaces the Opal build. The conversion still runs on the extension
+  host, in the Plurimath worker. Every formula of `test-fixtures/asciimath`
+  gives different MathML text: `displaystyle` moves onto the `math` element
+  and bold is an `mrow` instead of an `mstyle`, in all 36; in 10 the content
+  changes as well: `P{degree}`, printed as text before, is now °; commas lose
+  their spaces; three thick spaces (`rspace="0.2778em"`) are added; Θ is
+  an operator and ≥ and △ are identifiers. Each content change matches the
+  plurimath Ruby gem 0.11.6. The differences were compared as MathML text,
+  not viewed in the preview.
+- **The package no longer carries the Opal build of Plurimath.** Of Plurimath,
+  the `.vsix` holds only the files the worker loads; it is 9.44 MB (0.8.0: 8.99 MB).
+
+### Dependencies
+
+- Runtime:
+  - `@plurimath/plurimath` 0.2.2 to 1.0.2 (above). Three of its packages,
+    `@plurimath/amath-ts`, `@plurimath/latexmath-ts` and
+    `@plurimath/umath-ts`, come from GitHub commits rather than the npm
+    registry; the lockfile pins each to a commit, with no integrity hash.
+  - `vscode-languageclient` 11.0.0 to 12.0.0.
+  - `dompurify` 3.4.18 to 3.5.0, which sanitizes the description preview
+    (security fixes upstream).
+  - `minimatch`, which `vscode-languageclient` loads, from 11.0.3 to 11.0.10:
+    the override in `package.json` is now `^11.0.8`, outside the range of
+    GHSA-cf2h-pxjq-68xw (high), GHSA-hqmv-qgp3-jx75 (medium) and
+    GHSA-c859-jr93-m5j4.
+- Development only, none of them in the `.vsix`:
+  - `cross-spawn` 7.0.6 to 7.1.2, through eslint (GHSA-ghv9-86vm-4v8m,
+    critical, Windows).
+  - `happy-dom` removed: nothing used it. With it go `ws`
+    (GHSA-37g9-w4hg-h9qr, high) and five other packages only it needed.
+  - `eslint` 10.16.0, `typescript-eslint` 8.74.0, `vitest` and
+    `@vitest/coverage-v8` 5.1.2, `@types/node` 26.6.11.
+
+`npm audit` and `npm audit --omit=dev` both find no vulnerability.
+
 ## [0.8.0](https://github.com/TRThurman/EXPRESSsuite/compare/0.7.0...0.8.0) (2026-11-25)
 
 ### Changes to the findings of an existing workspace
