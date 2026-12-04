@@ -6,7 +6,8 @@ import { CensusBuilder, corpusRoot, defaultSettings, duplicateSites, expectBasel
 /**
  * The published long forms (modules/<name>/arm_lf.exp and mim_lf.exp) are the
  * schemas the WG11 N239 rules apply to: identifiers are unique regardless of
- * case and an identical repeated definition is a warning, not an error. The
+ * case, and a name repeated by declarations of one kind is a warning, not an
+ * error (project ruling 2026-12-03). The
  * default settings exclude them by name, so this test builds them directly
  * with the excludes cleared, each alone in services of its own: a long form is
  * self-contained, and built together they would see each other's copies of

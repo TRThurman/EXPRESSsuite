@@ -160,7 +160,7 @@ export type DuplicateSite = {
   message: string;
 };
 
-/** Every duplicate-interfaced-declaration and redundant-declaration site, in file and position order. */
+/** Every redundant-declaration site (duplicate-interfaced-declaration up to 0.8.0), in file and position order. */
 export function duplicateSites(docs: LangiumDocument[]): DuplicateSite[] {
   const sites: DuplicateSite[] = [];
   for (const doc of sortedByPath(docs)) {

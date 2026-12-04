@@ -35,6 +35,7 @@ import {
   isGeneric_type,
   isGroup_qualifier,
   isIncrement_control,
+  isAlias_stmt,
   isIndex_qualifier,
   isInverse_attr,
   isList_type,
@@ -92,6 +93,14 @@ export class ExpressTypeBuilder {
       if (isQuery_expression(owner)) {
         const source = this.ofExpression(owner.source?.expression);
         return source ? elementType(source) : undefined;
+      }
+      // ISO 10303-11:2004 13.2: the variable stands for the qualified target. The target binds
+      // outside the alias statement, so a chain of aliases always moves outward and ends.
+      if (isAlias_stmt(owner)) {
+        return owner.qualifiers.reduce<Ty | undefined>(
+          (current, qualifier) => this.afterQualifier(current, qualifier),
+          this.ofDeclaration(owner.target?.ref)
+        );
       }
       return undefined;
     }

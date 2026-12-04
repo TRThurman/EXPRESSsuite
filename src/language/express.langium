@@ -204,7 +204,8 @@ Add_like_op returns string: "+" | "-" | "OR" | "XOR" ;
 Aggregate_initializer: "[" ( elts+=Element ("," elts+=Element )* )? "]" ;
 Aggregate_source: expression=Simple_expression ;
 Algorithm_head: declarations+=Declaration* constant=Constant_decl? local=Local_decl? ;
-Alias_stmt  : "ALIAS" value=Variable_id "FOR" target=[General_ref:Simple_id] (qual=Qualifier) ";" stmts+=Stmt+ "END_ALIAS" ";" ;
+// ISO 10303-11:2004 13.2: alias_stmt = ALIAS variable_id FOR general_ref { qualifier } ';' stmt { stmt } END_ALIAS ';' .
+Alias_stmt  : "ALIAS" value=Variable_id "FOR" target=[GeneralRef:Simple_id] qualifiers+=Qualifier* ";" stmts+=Stmt+ "END_ALIAS" ";" ;
 Assignment_stmt  : ref=General_ref qualifiers+=Qualifier* ":=" expression=Expression ";";
 Attribute_qualifier: ("." target=[AttributeOrEnum:Simple_id]) ;
 type AttributeOrEnum = Attribute_decl|Enumeration_id;

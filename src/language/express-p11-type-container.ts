@@ -695,7 +695,7 @@ export class ExpressP11DomainTypeContainer {
  * document is not in the build (an excluded file) gets the answer of an empty domain.
  */
 export class ExpressP11TypeContainer {
-  /** Schema scopes (10.1 b, clause 11) for the duplicate-interfaced-declaration check and the closure command. */
+  /** Schema scopes (10.1 b, clause 11) for the redundant-declaration check and the closure command. */
   protected readonly scopeIndex: ExpressP11ScopeIndex = new ExpressP11ScopeIndex();
   protected readonly langiumDocuments: LangiumDocuments;
   protected readonly nameProvider: NameProvider;

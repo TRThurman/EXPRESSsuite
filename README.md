@@ -155,24 +155,35 @@ standard VS Code **Problems** view:
 - **Declaration-name casing** — entities in schemas whose names end in
   `_arm` must begin with an uppercase letter. Entities in other schemas and
   all type names must be lowercase. Casing diagnostics include a quick fix.
-- **Duplicate interfaced declarations** — within one schema's scope an
-  identifier may be declared or explicitly interfaced once only (ISO
-  10303-11:2004 10.1 b). `duplicate-interfaced-declaration` is reported in
-  every schema in whose scope one identifier denotes two different
-  declarations of any kind, whether both are local, one is interfaced, or
-  both arrive through `USE FROM` chains; it is anchored at the local
-  declaration or at the interface line that brought the declaration in, with
-  related information at every declaration. The scope follows clause 11: a
-  `USE FROM` re-exports along chains and under renames (11.1, 11.3), a
-  `REFERENCE FROM` sees what the foreign schema declares or use's but never
-  chains (11.2, 11.3), explicit item lists are honoured, one declaration
-  reached by several routes counts once, and implicit interfaces bring no
-  identifier (11.4). In a short form an entity name is case-significant and
-  every other kind is compared without regard to case (project rulings); in a
-  long form (`_lf`) every identifier is compared without regard to case and
-  identical repeated definitions are the warning `redundant-declaration`
-  (WG11 N239). The scope relation is proved in
-  `lean/ExpressSuite/Interfaces.lean`.
+- **Redundant declarations** — each kind of declaration (entity, type,
+  function, procedure, rule, constant, subtype constraint) is its own name
+  domain, disjoint from the others, so declarations of two kinds never clash
+  (project ruling, 2026-12-03; ISO 10303-11:2004 10.1 b, which allows an
+  identifier to be declared or explicitly interfaced once only in a scope, is
+  read per kind). A declaration is redundant if its name duplicates at least
+  one other declaration name of the same kind (project ruling, 2026-12-03), in
+  a short form as in a long form, whatever the text of the declarations.
+  Names are compared without regard to case, entity names included
+  (ISO 10303-11:2004 7.1.2). `redundant-declaration` (error) is reported in
+  every schema in whose scope one name denotes two or more declarations of
+  one kind, whether both are local, one is interfaced, or both arrive
+  through `USE FROM` chains. Two entity data types, or two defined data
+  types, of one name that are both implicitly interfaced (11.4) are reported
+  as well, at the schema name; an implicitly interfaced declaration does not
+  contend with a local or an interfaced one, and implicitly interfaced
+  functions, procedures, constants, rules and subtype constraints are not
+  compared. The finding is
+  anchored at the local declaration or at the interface line that brought the
+  declaration in, with related information at every declaration. The scope
+  follows clause 11: a `USE FROM` re-exports along chains and under renames
+  (11.1, 11.3), a `REFERENCE FROM` sees what the foreign schema declares or
+  use's but never chains (11.2, 11.3), explicit item lists are honoured, one
+  declaration reached by several routes counts once, and implicit interfaces
+  bring no identifier (11.4). In a short form an entity name is
+  case-significant and every other kind is compared without regard to case
+  (project rulings); in a long form (`_lf`) every name is compared without
+  regard to case (WG11 N239). The scope relation and the finding at each
+  declaration are proved in `lean/ExpressSuite/Interfaces.lean`.
 - **References outside the interfaces** — a reference to a declaration of
   another schema is an error unless the schema's interface specifications make
   it visible (ISO 10303-11:2004 clause 11): `reference-statement-missing`,

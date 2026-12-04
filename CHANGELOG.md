@@ -4,6 +4,13 @@
 
 ### Changes to the findings of an existing workspace
 
+- **Every informal proposition signature shall be among the last entries of
+  its entity or type.** `informal-proposition-misplaced-signature` checked
+  only the last `--IPn:` signature of a declaration, so a `--IP1:` followed by
+  a `WHERE` clause went unreported when a `--IP2:` stood just before
+  `END_ENTITY`. Each signature is now checked: from it to the `END` statement
+  there may be only white space and further signatures. SMRL v8 is unchanged.
+  Found by the edge-case tests written for issue 98.
 - **Every extension of a `GENERIC_ENTITY` select in a short form schema shall
   be `EXTENSIBLE GENERIC_ENTITY`.** ISO 10303-11:2004 8.4.2: "All extensions of
   that select data type shall be generic-entity select data types and shall
@@ -18,6 +25,19 @@
   rc7 682 (23 before). The long forms have none: a long form is written in
   the language of ISO 10303-11:1994 (Annex G.5), which has no `EXTENSIBLE`,
   `GENERIC_ENTITY` or `BASED_ON`.
+- **The alias statement takes a target with any number of qualifiers, and
+  its variable has the type of that target** (ISO 10303-11:2004 13.2:
+  `alias_stmt = ALIAS variable_id FOR general_ref { qualifier } ';' stmt
+  { stmt } END_ALIAS ';'`). Earlier releases required exactly one qualifier,
+  so `ALIAS v FOR x;` and `ALIAS v FOR x.a.b;` were syntax errors, and
+  linked the target to nothing, so `ALIAS v FOR x.a;` reported "A reference
+  could not be resolved." The target now binds to the parameter or variable
+  of the scope around the statement, never to the alias variable itself
+  (`ALIAS p FOR p.start;`); a reference through the variable, such as `v.x`,
+  resolves against the type of the qualified target, and an index on it is
+  checked against that type (12.6.1). The variable is visible only inside
+  the statement (10.3), so a reference to it after `END_ALIAS` is now
+  reported. SMRL v8 has no alias statement; its findings are unchanged.
 - **A reference outside the interfaces is reported for every kind of
   declaration** (issue 98). `reference-statement-missing` never checked a
   call of a function or a procedure: it tested the target against the wrong
@@ -37,6 +57,32 @@
   another case than its declaration, which does not bind in a short form
   (`reference-name-case` reports it); entity references in that position
   were already reported. The long forms are unchanged.
+- **Each kind of declaration is its own name domain, and a name repeated
+  within one kind is redundant** (issue 98; project rulings 2026-12-03).
+  Declarations of two kinds (entity, type, function, procedure, rule,
+  constant, subtype constraint) never clash: an entity `foo` and a type `foo`
+  in one scope are no longer reported. ISO 10303-11:2004 10.1 b, which allows
+  an identifier to be declared or explicitly interfaced once only in a scope,
+  is read per kind. A declaration is redundant if its name duplicates at
+  least one other declaration name of the same kind, in a short form as in a
+  long form and whatever the text of the declarations: the error
+  `redundant-declaration`, which before was a warning for identical text in
+  a long form. The code `duplicate-interfaced-declaration` is retired, and
+  the command **Detect Duplicate Declarations in Schema Closure** lists its
+  findings as `redundant-declaration` errors. Three further changes: names
+  are compared without regard to case in a short form too, entity names
+  included (ISO 10303-11:2004 7.1.2), so an entity `Mesh` and an entity `mesh`
+  in one scope are now reported; two entity data types, or two defined data
+  types, of one name that are both implicitly interfaced (11.4) are
+  reported at the schema name; implicitly interfaced functions, procedures,
+  constants, rules and subtype constraints are not compared, and an
+  implicitly interfaced declaration does not contend with a local or an
+  interfaced one. Proved in Lean (`redundantAt_iff`, `key_ne_of_kind_ne`,
+  `clashAmong_iff`, `lean/ExpressSuite/Interfaces.lean`). SMRL v8: the 229
+  errors `duplicate-interfaced-declaration` in 13 files (204 on entities, 25
+  on types; 105 distinct names, 96 entity and 9 type names, each declared in
+  two modules) are now 229 errors `redundant-declaration` at the same
+  places, and the new rules add none; the long forms repeat no name.
 - **`annotation-first-sentence-attribute-link` checks the descriptions of
   entities only** (issue 155). The first sentence of an entity's description
   is reported when it links an attribute: one the entity declares, one it
@@ -63,6 +109,45 @@
   Description, Show EXPRESS-G Diagram, Send Selection to AsciiMath
   Playground, Detect Duplicate Declarations in Schema Closure, Describe
   Declaration.
+### Changes
+
+- **Math in the description preview is converted by Plurimath 1.0.2**
+  (`@plurimath/plurimath`, before 0.2.2), the native TypeScript implementation
+  that replaces the Opal build. The conversion still runs on the extension
+  host, in the Plurimath worker. Every formula of `test-fixtures/asciimath`
+  gives different MathML text: `displaystyle` moves onto the `math` element
+  and bold is an `mrow` instead of an `mstyle`, in all 36; in 10 the content
+  changes as well: `P{degree}`, printed as text before, is now °; commas lose
+  their spaces; three thick spaces (`rspace="0.2778em"`) are added; Θ is
+  an operator and ≥ and △ are identifiers. Each content change matches the
+  plurimath Ruby gem 0.11.6. The differences were compared as MathML text,
+  not viewed in the preview.
+- **The package no longer carries the Opal build of Plurimath.** Of Plurimath,
+  the `.vsix` holds only the files the worker loads; it is 9.44 MB (0.8.0: 8.99 MB).
+
+### Dependencies
+
+- Runtime:
+  - `@plurimath/plurimath` 0.2.2 to 1.0.2 (above). Three of its packages,
+    `@plurimath/amath-ts`, `@plurimath/latexmath-ts` and
+    `@plurimath/umath-ts`, come from GitHub commits rather than the npm
+    registry; the lockfile pins each to a commit, with no integrity hash.
+  - `vscode-languageclient` 11.0.0 to 12.0.0.
+  - `dompurify` 3.4.18 to 3.5.0, which sanitizes the description preview
+    (security fixes upstream).
+  - `minimatch`, which `vscode-languageclient` loads, from 11.0.3 to 11.0.10:
+    the override in `package.json` is now `^11.0.8`, outside the range of
+    GHSA-cf2h-pxjq-68xw (high), GHSA-hqmv-qgp3-jx75 (medium) and
+    GHSA-c859-jr93-m5j4.
+- Development only, none of them in the `.vsix`:
+  - `cross-spawn` 7.0.6 to 7.1.2, through eslint (GHSA-ghv9-86vm-4v8m,
+    critical, Windows).
+  - `happy-dom` removed: nothing used it. With it go `ws`
+    (GHSA-37g9-w4hg-h9qr, high) and five other packages only it needed.
+  - `eslint` 10.16.0, `typescript-eslint` 8.74.0, `vitest` and
+    `@vitest/coverage-v8` 5.1.2, `@types/node` 26.6.11.
+
+`npm audit` and `npm audit --omit=dev` both find no vulnerability.
 
 ## [0.8.0](https://github.com/TRThurman/EXPRESSsuite/compare/0.7.0...0.8.0) (2026-11-25)
 

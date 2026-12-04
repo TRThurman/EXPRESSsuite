@@ -26,8 +26,8 @@ describe("SMRL v8 corpus, default settings", () => {
       expect(Object.keys(result.parseErrors)).toEqual(["modules/solid_with_local_modification/Revisedent.exp"]);
       expectBaseline("default-diagnostics.json", result);
       expectBaseline("default-duplicate-declarations.json", duplicateSites(docs));
-      // Short forms never get the long-form warning (WG11 N239 applies to long forms only).
-      expect(result.byCode["redundant-declaration"]).toBeUndefined();
+      // The code of 0.8.0 and before is retired: a repeated name of one kind is `redundant-declaration` (ruling 2026-12-03).
+      expect(result.byCode["duplicate-interfaced-declaration"]).toBeUndefined();
     },
     600_000
   );
