@@ -37,7 +37,7 @@ import {
   isEntityRef,
   isEnumeration_extension,
   isExplicit_attr,
-  isFunction_head,
+  isFunctionDefinition,
   isGroup_qualifier,
   isIndex_qualifier,
   isInverse_attr,
@@ -46,7 +46,7 @@ import {
   isProcedure_call_Or_Assigment_stmt_reference,
   isRedeclared_attribute,
   isIncrement_control,
-  isProcedure_head,
+  isProcedureDefinition,
   isReference_clause,
   isResource_or_rename,
   isSelect_extension,
@@ -682,10 +682,17 @@ export class ExpressP11Validator {
       if (!schema.name) return;
       const importedResourcesIndex = this.buildImportedResourcesIndex(referenceSpecifications);
       this.buildUsedResourcesIndex(useSpecifications).forEach((value, key) => importedResourcesIndex.add(key, value));
-      const fullyImportedSchemas = new Set(
-        [...referenceSpecifications, ...useSpecifications]
-          .filter((specification) => specification.resources.length === 0)
-          .map((specification) => specification.schema.$refText)
+      // 11.2: a REFERENCE with no list makes every declaration of the foreign schema visible
+      // (rules and subtype constraints are not checked here). 11.1: a USE with no list interfaces
+      // only its named data types, entities and types; a constant, function or procedure of that
+      // schema still needs a REFERENCE. The relation is decided by lean/ExpressSuite/Interfaces.lean
+      // (`reported_iff`). Schema names are compared by exact spelling: under the case rule a schema
+      // written in another case does not bind in a short form (`reference-name-case` reports it).
+      const fullyReferencedSchemas = new Set(
+        referenceSpecifications.filter((specification) => specification.resources.length === 0).map((specification) => specification.schema.$refText)
+      );
+      const fullyUsedSchemas = new Set(
+        useSpecifications.filter((specification) => specification.resources.length === 0).map((specification) => specification.schema.$refText)
       );
       const currentSchemaName = schema.name;
       const currentSchema = this.typeContainer.getSchemaOf(schema);
@@ -714,15 +721,16 @@ export class ExpressP11Validator {
             !isEntityDefinition(reference) &&
             !isTypeDefinition(reference) &&
             !isConstant_body(reference) &&
-            !isFunction_head(reference) &&
-            !isProcedure_head(reference)
+            !isFunctionDefinition(reference) &&
+            !isProcedureDefinition(reference)
           )
             return;
 
           const schemaNeeded = AstUtils.getContainerOfType(ref.ref, isSchemaDefinition);
           if (!schemaNeeded || !schemaNeeded.name) return;
           if (schemaNeeded.name === currentSchemaName) return;
-          if (fullyImportedSchemas.has(schemaNeeded.name)) return;
+          if (fullyReferencedSchemas.has(schemaNeeded.name)) return;
+          if (fullyUsedSchemas.has(schemaNeeded.name) && (isEntityDefinition(reference) || isTypeDefinition(reference))) return;
 
           const resourceImported = importedResourcesIndex.get(schemaNeeded.name).find((r) => r.node === ref.ref);
 

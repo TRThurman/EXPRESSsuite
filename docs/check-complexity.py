@@ -46,7 +46,7 @@ CHECKS = {
     "duplicate-loop-index": (["checkLocalVariablesDoNotDuplicateLoopIndices"], [], False),
 }
 PROVED = {"redeclaration-not-specialization", "duplicate-interfaced-declaration (and redundant-declaration)",
-          "index-on-non-aggregate", "ambiguous-attribute-reference"}
+          "index-on-non-aggregate", "ambiguous-attribute-reference", "reference-statement-missing"}
 MESSAGE = re.compile(r"(?:\S+ )*?'?([^' ]+)?'? has a complexity of (\d+)")
 
 
