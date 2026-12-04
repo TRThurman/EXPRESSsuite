@@ -32,7 +32,7 @@ errors: only `modules/solid_with_local_modification/Revisedent.exp`, a
 | declaration-name-case                    |    704 |
 | extension-missing-generic-entity         |    610 |
 | reference-name-case                      |    345 |
-| duplicate-interfaced-declaration         |    229 |
+| redundant-declaration                    |    229 |
 | reference-statement-missing              |    169 |
 | duplicate-loop-index                     |     72 |
 | unqualified-group-reference              |     30 |
@@ -88,7 +88,8 @@ Five sites follow from that reading:
 
 ## default-duplicate-declarations.json
 
-Every `duplicate-interfaced-declaration` site of that workspace with its
+Every `redundant-declaration` site of that workspace (errors; each was the
+error `duplicate-interfaced-declaration` up to 0.8.0, all of one kind) with its
 identifier, the schemas that declare it, the message and the number of
 related locations: 229 sites, 105 distinct identifiers,
 13 files. Each is a declaration present in two published
@@ -114,8 +115,8 @@ The 103 published long forms (`modules/*/arm_lf.exp`,
 `modules/*/mim_lf.exp`), each built alone in services of its own with the
 excludes cleared: 2,429 diagnostics in 94 files (9 long forms have none),
 counts per file and code (no line numbers: the files are large and the
-counts are what a change moves). No long form has a parse error, a
-`duplicate-interfaced-declaration` or a `redundant-declaration`.
+counts are what a change moves). No long form has a parse error or a
+`redundant-declaration`.
 
 | code                             |  count |
 |----------------------------------|--------|

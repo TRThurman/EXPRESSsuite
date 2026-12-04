@@ -10,7 +10,6 @@
     "(none)": 1737,
     "annotation-unkeyed-remark": 4,
     "declaration-name-case": 704,
-    "duplicate-interfaced-declaration": 229,
     "duplicate-loop-index": 72,
     "extension-missing-generic-entity": 610,
     "informal-proposition-malformed-signature": 7,
@@ -19,6 +18,7 @@
     "linking-error": 3038,
     "parsing-error": 2,
     "redeclaration-not-specialization": 13,
+    "redundant-declaration": 229,
     "reference-name-case": 345,
     "reference-statement-incomplete": 7,
     "reference-statement-missing": 169,
@@ -2573,10 +2573,6 @@
       ]
     },
     "modules/ap203_configuration_controlled_3d_design_of_mechanical_parts_and_assemblies/arm.exp": {
-      "duplicate-interfaced-declaration": [
-        11,
-        33
-      ],
       "extension-missing-generic-entity": [
         56,
         60,
@@ -2599,6 +2595,10 @@
         226,
         228,
         228
+      ],
+      "redundant-declaration": [
+        11,
+        33
       ]
     },
     "modules/ap203_configuration_controlled_3d_design_of_mechanical_parts_and_assemblies/mim.exp": {
@@ -2661,7 +2661,7 @@
       ]
     },
     "modules/ap210_printed_part_functional_and_physical_characterization/arm.exp": {
-      "duplicate-interfaced-declaration": [
+      "redundant-declaration": [
         10,
         10,
         10,
@@ -2671,7 +2671,7 @@
       ]
     },
     "modules/ap210_printed_part_functional_and_physical_characterization/mim.exp": {
-      "duplicate-interfaced-declaration": [
+      "redundant-declaration": [
         11,
         11
       ]
@@ -3803,26 +3803,6 @@
       ]
     },
     "modules/extended_geometric_tolerance/arm.exp": {
-      "duplicate-interfaced-declaration": [
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        12,
-        117,
-        128,
-        134,
-        141,
-        147,
-        324,
-        335,
-        339,
-        560
-      ],
       "linking-error": [
         36,
         37,
@@ -3890,6 +3870,26 @@
         693,
         693
       ],
+      "redundant-declaration": [
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
+        12,
+        117,
+        128,
+        134,
+        141,
+        147,
+        324,
+        335,
+        339,
+        560
+      ],
       "reference-name-case": [
         170,
         180,
@@ -3917,7 +3917,7 @@
       ]
     },
     "modules/extended_geometric_tolerance/mim.exp": {
-      "duplicate-interfaced-declaration": [
+      "redundant-declaration": [
         13,
         68
       ]
@@ -5438,7 +5438,28 @@
       ]
     },
     "modules/part_template_2d_shape/arm.exp": {
-      "duplicate-interfaced-declaration": [
+      "duplicate-loop-index": [
+        352,
+        353
+      ],
+      "linking-error": [
+        17,
+        75,
+        77,
+        140,
+        140,
+        140,
+        238,
+        239,
+        262,
+        265,
+        283,
+        289,
+        289,
+        358,
+        365
+      ],
+      "redundant-declaration": [
         9,
         9,
         9,
@@ -5533,27 +5554,6 @@
         314,
         335
       ],
-      "duplicate-loop-index": [
-        352,
-        353
-      ],
-      "linking-error": [
-        17,
-        75,
-        77,
-        140,
-        140,
-        140,
-        238,
-        239,
-        262,
-        265,
-        283,
-        289,
-        289,
-        358,
-        365
-      ],
       "reference-name-case": [
         283
       ],
@@ -5565,7 +5565,7 @@
       ]
     },
     "modules/part_template_2d_shape/mim.exp": {
-      "duplicate-interfaced-declaration": [
+      "redundant-declaration": [
         9,
         9,
         9,
@@ -5652,22 +5652,6 @@
       ]
     },
     "modules/part_template_extension/arm.exp": {
-      "duplicate-interfaced-declaration": [
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        12,
-        14,
-        21,
-        26,
-        46,
-        57,
-        67,
-        71
-      ],
       "linking-error": [
         39,
         40,
@@ -5683,6 +5667,22 @@
         134,
         177
       ],
+      "redundant-declaration": [
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
+        12,
+        14,
+        21,
+        26,
+        46,
+        57,
+        67,
+        71
+      ],
       "reference-name-case": [
         104,
         133
@@ -5694,7 +5694,13 @@
       ]
     },
     "modules/part_template_extension/mim.exp": {
-      "duplicate-interfaced-declaration": [
+      "linking-error": [
+        14,
+        40,
+        41,
+        107
+      ],
+      "redundant-declaration": [
         9,
         9,
         9,
@@ -5703,12 +5709,6 @@
         26,
         30,
         74
-      ],
-      "linking-error": [
-        14,
-        40,
-        41,
-        107
       ],
       "reference-name-case": [
         14
@@ -5744,16 +5744,6 @@
       ]
     },
     "modules/physical_layout_template/arm.exp": {
-      "duplicate-interfaced-declaration": [
-        9,
-        9,
-        9,
-        9,
-        32,
-        39,
-        47,
-        58
-      ],
       "linking-error": [
         17,
         29,
@@ -5765,6 +5755,16 @@
         55,
         55
       ],
+      "redundant-declaration": [
+        9,
+        9,
+        9,
+        9,
+        32,
+        39,
+        47,
+        58
+      ],
       "reference-name-case": [
         17,
         52
@@ -5774,17 +5774,17 @@
       ]
     },
     "modules/physical_layout_template/mim.exp": {
-      "duplicate-interfaced-declaration": [
-        9,
-        9,
-        19,
-        24
-      ],
       "extension-missing-generic-entity": [
         19
       ],
       "linking-error": [
         17
+      ],
+      "redundant-declaration": [
+        9,
+        9,
+        19,
+        24
       ],
       "reference-name-case": [
         17
@@ -6227,22 +6227,22 @@
       ]
     },
     "modules/product_identification_extension/arm.exp": {
-      "duplicate-interfaced-declaration": [
+      "redundant-declaration": [
         10,
         12
       ]
     },
     "modules/product_identification_extension/mim.exp": {
-      "duplicate-interfaced-declaration": [
-        10,
-        16
-      ],
       "linking-error": [
         12,
         13,
         14,
         22,
         28
+      ],
+      "redundant-declaration": [
+        10,
+        16
       ],
       "reference-name-case": [
         12

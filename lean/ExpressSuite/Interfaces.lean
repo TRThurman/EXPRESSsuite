@@ -26,7 +26,8 @@
     Visible ws s i    the items visible in s: locals, USE arrivals, REFERENCE
                       arrivals (11.2 reading above).
     visibleIn ws E s  the implementation's `visibleIn`, given an export table.
-    Clash ws lf s k   two different declarations visible in s under one key.
+    Clash ws lf s k   two different declarations of one kind visible in s under
+                      one name (each kind is its own name domain).
     clashesIn         the implementation's `clashesIn`.
 
   Proved:
@@ -41,10 +42,18 @@
                          (reference-statement-missing), reports a reference to
                          a declaration of another schema exactly when no item
                          visible in the schema is that declaration
+    key_ne_of_kind_ne    declarations of two kinds never share a key
+    redundantAt_iff      checkRedundantDeclarations reports
+                         redundant-declaration at a declaration exactly when
+                         another declaration of its kind has its name, in a
+                         short form as in a long form (rulings 2026-12-03)
 
-  Keys: in a short form an entity name is case-significant and every other
-  kind is compared without regard to case (rulings 2026-10-29/30); in a long
-  form every identifier is compared without regard to case (WG11 N239).
+  Keys: each kind of declaration is its own name domain, disjoint from the
+  others, so a key is a kind and a name (ruling 2026-12-03; 10.1 b counts an
+  identifier once across kinds, the project counts it once per kind). Names:
+  in a short form an entity name is case-significant and every other kind is
+  compared without regard to case (rulings 2026-10-29/30); in a long form
+  every name is compared without regard to case (WG11 N239).
   The implementation's tolerance of writing a non-entity item name in another
   case inside an interface list is outside the model (exact names here).
   Core Lean 4 only, no Mathlib.
@@ -454,22 +463,39 @@ theorem mem_visibleIn_iff {ws : Workspace} {E : Table}
 
 def lower (s : String) : String := s.map Char.toLower
 
-/-- Identifier key: long forms fold case for every kind (N239); short forms keep entity case (ruling). -/
-def key (longForm : Bool) (i : Item) : String :=
+/-- Name within one kind. With `longForm = true` every name is compared without regard to case
+    (ISO 10303-11:2004 7.1.2); the implementation uses this for every schema, short form and long
+    form (ruling 2026-12-03). `longForm = false` is the rule of 0.8.0 for a short form, which kept
+    the case of entity names; it is no longer used and stays in the model for comparison. -/
+def nameKey (longForm : Bool) (i : Item) : String :=
   if longForm then lower i.name
   else if i.decl.kind = .entity then i.name else lower i.name
 
-def Clash (ws : Workspace) (longForm : Bool) (s : String) (k : String) : Prop :=
+/-- Identifier key. Each kind of declaration is its own name domain (ruling 2026-12-03), so the
+    key carries the kind and declarations of two kinds never share a key. -/
+def key (longForm : Bool) (i : Item) : Kind × String := (i.decl.kind, nameKey longForm i)
+
+theorem key_eq_iff {lf : Bool} {i j : Item} :
+    key lf i = key lf j ↔ i.decl.kind = j.decl.kind ∧ nameKey lf i = nameKey lf j := by
+  unfold key
+  exact ⟨fun h => ⟨congrArg Prod.fst h, congrArg Prod.snd h⟩, fun ⟨h1, h2⟩ => by rw [h1, h2]⟩
+
+/-- No clash between kinds: an entity, a type, a function, a procedure, a rule, a constant and a
+    subtype constraint of one name are under different keys. -/
+theorem key_ne_of_kind_ne {lf : Bool} {i j : Item} (h : i.decl.kind ≠ j.decl.kind) :
+    key lf i ≠ key lf j := fun e => h (key_eq_iff.mp e).1
+
+def Clash (ws : Workspace) (longForm : Bool) (s : String) (k : Kind × String) : Prop :=
   ∃ i j, Visible ws s i ∧ Visible ws s j ∧ key longForm i = k ∧ key longForm j = k ∧ i.decl.id ≠ j.decl.id
 
 /-- The implementation's grouping: keys under which two visible items have different declarations. -/
-def clashesIn (ws : Workspace) (E : Table) (longForm : Bool) (s : String) : List String :=
+def clashesIn (ws : Workspace) (E : Table) (longForm : Bool) (s : String) : List (Kind × String) :=
   let vis := visibleIn ws E s
   (vis.map (key longForm)).filter (fun k =>
     vis.any (fun i => key longForm i == k && vis.any (fun j => key longForm j == k && i.decl.id != j.decl.id)))
 
 theorem clash_iff {ws : Workspace} {E : Table}
-    (hE : ∀ t j, j ∈ E t ↔ Export ws t j) {longForm : Bool} {s k : String} :
+    (hE : ∀ t j, j ∈ E t ↔ Export ws t j) {longForm : Bool} {s : String} {k : Kind × String} :
     k ∈ clashesIn ws E longForm s ↔ Clash ws longForm s k := by
   unfold clashesIn Clash
   simp only [List.mem_filter, List.mem_map, List.any_eq_true, Bool.and_eq_true, beq_iff_eq, bne_iff_ne]
@@ -480,6 +506,50 @@ theorem clash_iff {ws : Workspace} {E : Table}
     have hi' := (mem_visibleIn_iff hE).mpr hi
     have hj' := (mem_visibleIn_iff hE).mpr hj
     exact ⟨⟨i, hi', hki⟩, i, hi', hki, j, hj', hkj, hij⟩
+
+/-! ## Implicitly interfaced named data types (11.4)
+
+  A declaration that is implicitly interfaced is named on no line of the schema.
+  `ExpressP11ScopeIndex.implicitNamedTypes` takes, from the implicitly interfaced
+  declarations of a schema (`specIter` of SelectExtension.lean), the entity data
+  types and the defined data types, and `clashesIn` of the implementation groups
+  them among themselves only: they do not contend with a visible declaration, and
+  implicitly interfaced functions, procedures, constants, rules and subtype
+  constraints are left out (ruling 2026-12-03). `clashesAmong` is that grouping
+  over a pool of items; `clashAmong_iff` proves it finds exactly the keys under
+  which the pool holds two different declarations, and `clashAmong_named` that
+  only entities and defined types are found. -/
+
+def ClashAmong (pool : List Item) (longForm : Bool) (k : Kind × String) : Prop :=
+  ∃ i j, i ∈ pool ∧ j ∈ pool ∧ key longForm i = k ∧ key longForm j = k ∧ i.decl.id ≠ j.decl.id
+
+def clashesAmong (pool : List Item) (longForm : Bool) : List (Kind × String) :=
+  (pool.map (key longForm)).filter (fun k =>
+    pool.any (fun i => key longForm i == k && pool.any (fun j => key longForm j == k && i.decl.id != j.decl.id)))
+
+theorem clashAmong_iff {pool : List Item} {longForm : Bool} {k : Kind × String} :
+    k ∈ clashesAmong pool longForm ↔ ClashAmong pool longForm k := by
+  unfold clashesAmong ClashAmong
+  simp only [List.mem_filter, List.mem_map, List.any_eq_true, Bool.and_eq_true, beq_iff_eq, bne_iff_ne]
+  constructor
+  · rintro ⟨-, i, hi, hki, j, hj, hkj, hij⟩
+    exact ⟨i, j, hi, hj, hki, hkj, hij⟩
+  · rintro ⟨i, j, hi, hj, hki, hkj, hij⟩
+    exact ⟨⟨i, hi, hki⟩, i, hi, hki, j, hj, hkj, hij⟩
+
+/-- The named data types of a pool: `implicitNamedTypes` keeps these and drops the rest. -/
+def namedOf (pool : List Item) : List Item := pool.filter (fun i => i.decl.kind.namedType)
+
+/-- Among implicitly interfaced declarations only entities and defined types are ever reported. -/
+theorem clashAmong_named {pool : List Item} {longForm : Bool} {k : Kind × String}
+    (h : k ∈ clashesAmong (namedOf pool) longForm) : k.1.namedType = true := by
+  obtain ⟨i, _, hi, _, hki, _, _⟩ := clashAmong_iff.mp h
+  have hn : i.decl.kind.namedType = true := (List.mem_filter.mp hi).2
+  rw [← hki]
+  exact hn
+
+#print axioms clashAmong_iff
+#print axioms clashAmong_named
 
 /-! ## reference-statement-missing: a reference the schema's interfaces do not bring in
 
@@ -710,6 +780,41 @@ theorem reported_iff {ws : Workspace} {E : Table}
     | false => rfl
     | true => exact absurd (visible_of_accepted hE hs hd' hk hacc) hnvis
 
+/-! ## redundant-declaration: a name repeated by declarations of one kind
+
+Project rulings 2026-12-03: each kind of declaration is its own name domain, so
+declarations of two kinds never clash (`key` carries the kind); and a declaration
+is redundant if its name duplicates at least one other declaration name of the
+same kind, in a short form as in a long form. `checkRedundantDeclarations`
+reports the warning `redundant-declaration` at each declaration under a clash
+key, and nothing else. -/
+
+/-- The ruling, for a visible item `i`: another declaration of its kind under its name. -/
+def RedundantDecl (ws : Workspace) (lf : Bool) (s : String) (i : Item) : Prop :=
+  ∃ j, Visible ws s j ∧ j.decl.kind = i.decl.kind ∧ nameKey lf j = nameKey lf i ∧ j.decl.id ≠ i.decl.id
+
+/-- What the check reports at a visible item: `redundant-declaration` exactly when its key clashes. -/
+def redundantAt (ws : Workspace) (E : Table) (lf : Bool) (s : String) (i : Item) : Bool :=
+  decide (key lf i ∈ clashesIn ws E lf s)
+
+/-- The warning is reported at `i` exactly when `i` is redundant by the ruling, in a short form
+    as in a long form. -/
+theorem redundantAt_iff {ws : Workspace} {E : Table}
+    (hE : ∀ t j, j ∈ E t ↔ Export ws t j) {lf : Bool} {s : String} {i : Item}
+    (hi : Visible ws s i) :
+    redundantAt ws E lf s i = true ↔ RedundantDecl ws lf s i := by
+  unfold redundantAt
+  rw [decide_eq_true_iff, clash_iff hE]
+  constructor
+  · rintro ⟨a, b, ha, hb, hka, hkb, hab⟩
+    by_cases hai : a.decl.id = i.decl.id
+    · obtain ⟨hk, hn⟩ := key_eq_iff.mp hkb
+      exact ⟨b, hb, hk, hn, fun hbi => hab (hai.trans hbi.symm)⟩
+    · obtain ⟨hk, hn⟩ := key_eq_iff.mp hka
+      exact ⟨a, ha, hk, hn, hai⟩
+  · rintro ⟨j, hj, hk, hn, hji⟩
+    exact ⟨i, j, hi, hj, rfl, key_eq_iff.mpr ⟨hk, hn⟩, fun h => hji h.symm⟩
+
 /-! ## Build-checked examples -/
 
 def ofList (l : List (String × Schema)) : Workspace :=
@@ -726,7 +831,7 @@ def refSome (t : String) (l : List (String × Option String)) : Spec := ⟨t, .r
 def table (ws : Workspace) : Table := iterate ws 8
 
 def clashes (ws : Workspace) (lf : Bool) (s : String) : List String :=
-  (clashesIn ws (table ws) lf s).eraseDups
+  ((clashesIn ws (table ws) lf s).map (·.2)).eraseDups
 
 -- The 3074 shape: both declarations are visible in P400 only.
 def w3074 : Workspace := ofList [
@@ -775,13 +880,17 @@ def wRename : Workspace := ofList [
 #guard visibleIn wRename (table wRename) "s3" = visibleIn wRename (table wRename) "s3'"
 #guard visibleIn wRename (table wRename) "s3" = [⟨E 1 "e1", "e2"⟩]
 
--- Short form keys: entity names case-significant, type names not; one namespace across kinds.
+-- Short form keys: entity names case-significant, type names not; one name domain per kind.
 def wCase : Workspace := ofList [
   ("A", ⟨[E 1 "Mesh", T 2 "cell", T 3 "foo"], []⟩),
   ("C", ⟨[E 4 "mesh", T 5 "Cell", E 6 "foo"], [useAll "A"]⟩),
   ("F", ⟨[E 7 "Foo"], [useAll "A"]⟩)]
-#guard clashes wCase false "C" = ["cell", "foo"]
+-- The type foo of A and the entity foo of C are of two kinds and do not clash (ruling 2026-12-03).
+#guard clashes wCase false "C" = ["cell"]
 #guard clashes wCase false "F" = []
+-- Without regard to case (the rule in force, ruling 2026-12-03): Mesh and mesh are one entity name.
+#guard clashes wCase true "C" = ["mesh", "cell"]
+#guard clashes wCase true "F" = []
 
 -- Long form keys fold case for every kind (N239).
 def wLong : Workspace := ofList [("x_lf", ⟨[E 1 "a", E 2 "A"], []⟩)]
@@ -892,6 +1001,37 @@ def reportedOf (s : String) : List Bool :=
 #print axioms export_ignores_reference
 #print axioms mem_visibleIn_iff
 #print axioms clash_iff
+-- redundant-declaration (rulings 2026-12-03): a name repeated by declarations of one kind.
+def redundantOf (ws : Workspace) (lf : Bool) (s : String) : List (String × Bool) :=
+  (visibleIn ws (table ws) s).map (fun i => (i.name, redundantAt ws (table ws) lf s i))
+def wRedundant : Workspace := ofList [
+  ("one_kind_lf", ⟨[E 1 "a", E 2 "A", F 3 "f", F 4 "F", T 5 "t"], []⟩),
+  ("kinds_lf", ⟨[E 1 "a", T 2 "A", F 3 "a"], []⟩),
+  ("mixed_lf", ⟨[E 1 "a", E 2 "A", T 3 "a"], []⟩),
+  ("short", ⟨[E 1 "e", E 2 "e", T 3 "e", T 4 "t", T 5 "T"], []⟩)]
+-- A long form: repeats of one kind are redundant; a name used once is not reported.
+#guard redundantOf wRedundant true "one_kind_lf" =
+  [("a", true), ("A", true), ("f", true), ("F", true), ("t", false)]
+-- Each kind is its own name domain: an entity, a type and a function named a do not clash.
+#guard redundantOf wRedundant true "kinds_lf" = [("a", false), ("A", false), ("a", false)]
+-- Two entities and a type of one name: the entities are redundant, the type is alone in its domain.
+#guard redundantOf wRedundant true "mixed_lf" = [("a", true), ("A", true), ("a", false)]
+-- A short form too: two entities e and two types t, T (type names fold case); the type e is alone.
+#guard redundantOf wRedundant false "short" =
+  [("e", true), ("e", true), ("e", false), ("t", true), ("T", true)]
+-- Short form keys keep entity case: the entities a and A are different names.
+#guard redundantOf wRedundant false "one_kind_lf" =
+  [("a", false), ("A", false), ("f", true), ("F", true), ("t", false)]
+
 #print axioms reported_iff
+#print axioms key_ne_of_kind_ne
+#print axioms redundantAt_iff
+
+-- Implicitly interfaced declarations: two types bar and two supertypes bar are reported, two
+-- functions, two constants and two rules of one name are not; Bar and bar are one name.
+def implicitPool : List Item :=
+  [⟨T 1 "bar", "bar"⟩, ⟨T 2 "bar", "bar"⟩, ⟨E 3 "sup", "sup"⟩, ⟨E 4 "Sup", "Sup"⟩, ⟨E 5 "bar", "bar"⟩,
+   ⟨F 6 "f", "f"⟩, ⟨F 7 "f", "f"⟩, ⟨C 8 "c", "c"⟩, ⟨C 9 "c", "c"⟩, ⟨R 10 "r", "r"⟩, ⟨R 11 "r", "r"⟩]
+#guard (clashesAmong (namedOf implicitPool) true).eraseDups = [(.type, "bar"), (.entity, "sup")]
 
 end Interfaces

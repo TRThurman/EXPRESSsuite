@@ -5,9 +5,9 @@ import { createExpressP11Services } from "../language/express-module.js";
 import { SchemaClosureDuplicateAnalyzer } from "../language/schema-closure-duplicates.js";
 
 /**
- * The command is the on-demand form of `duplicate-interfaced-declaration` and
- * shares its scope index, so these cases state scope semantics (ISO
- * 10303-11:2004 10.1 b, clause 11), not closure semantics.
+ * The command is the on-demand form of `redundant-declaration` and shares its
+ * scope index, so these cases state scope semantics (ISO 10303-11:2004 10.1 b
+ * read per kind, clause 11), not closure semantics.
  */
 async function analyze(source: string, schemaName = "current") {
   const services = createExpressP11Services(EmptyFileSystem).ExpressP11;
@@ -54,9 +54,9 @@ describe("schema closure duplicate declarations", () => {
     expect(result.conflicts).toHaveLength(0);
   });
 
-  test("keeps entity names case-significant in a short form", async () => {
+  test("compares entity names without regard to case", async () => {
     const result = await analyze(useAndReference.replace("SCHEMA source_c;\n      ENTITY datum;", "SCHEMA source_c;\n      ENTITY Datum;"), "intermediate");
-    expect(result.conflicts).toHaveLength(0);
+    expect(result.conflicts).toHaveLength(1);
   });
 
   test("handles interface cycles and excludes schemas outside the scope", async () => {
