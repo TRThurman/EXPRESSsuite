@@ -114,6 +114,12 @@
         "category": "EXPRESSsuite"
       },
       {
+        "command": "expresssuite.goToDescription",
+        "title": "Go to Description",
+        "category": "EXPRESSsuite",
+        "enablement": "editorLangId == express"
+      },
+      {
         "command": "expresssuite.openTutorial",
         "title": "Open Tutorial",
         "category": "EXPRESSsuite"
@@ -167,7 +173,7 @@
         {
           "command": "expresssuite.describeDeclaration",
           "when": "editorLangId == express",
-          "group": "navigation@5"
+          "group": "navigation@6"
         },
         {
           "command": "expresssuite.showDescription",
@@ -175,19 +181,24 @@
           "group": "navigation@1"
         },
         {
-          "command": "expresssuite.showExpressG",
+          "command": "expresssuite.goToDescription",
           "when": "editorLangId == express",
           "group": "navigation@2"
         },
         {
+          "command": "expresssuite.showExpressG",
+          "when": "editorLangId == express",
+          "group": "navigation@3"
+        },
+        {
           "command": "expresssuite.sendSelectionToMathPlayground",
           "when": "editorLangId == express && editorHasSelection",
-          "group": "navigation@3"
+          "group": "navigation@4"
         },
         {
           "command": "expresssuite.detectDuplicateDeclarationsInClosure",
           "when": "editorLangId == express",
-          "group": "navigation@4"
+          "group": "navigation@5"
         }
       ]
     },

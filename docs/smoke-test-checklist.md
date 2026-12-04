@@ -143,6 +143,12 @@ Use `geometry_schema.exp`.
 - Right-click `point` → **Show Description**, then click **Go to declaration**
   under the panel's heading. Expected: the editor in the first column goes to
   `ENTITY point`; the panel stays open.
+- Right-click `point` in the EXPRESS → **Go to Description**. Expected: the
+  cursor is on `(*"<schema>.point"` after `END_SCHEMA;`. Repeat on an
+  attribute that has a block of its own (expected: that block), on a
+  reference to an entity of another file (expected: the block in that file),
+  and on a name with no block (expected: the message "No description block
+  found for ...").
 
 ### S9 — Open Tutorial
 

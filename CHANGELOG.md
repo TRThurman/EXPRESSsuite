@@ -97,6 +97,19 @@
   55 link an inherited attribute (46 one level up, 7 two, 2 three), 29
   another entity's attribute and 11 the entity's own.
 
+### Features
+
+- **Go to Description** (right-click menu and command palette): from a name
+  in the EXPRESS to the source text of its description block after
+  `END_SCHEMA;`, in this file or in the file that declares it. It is the
+  reverse of Go to Definition in a description block. On an attribute or an
+  enumeration item it goes to the block of that member; a declaration that
+  has only a note or an example gets that block; a key written in several
+  files gets a list. The right-click menu now reads Show Description, Go to
+  Description, Show EXPRESS-G Diagram, Send Selection to AsciiMath
+  Playground, Detect Duplicate Declarations in Schema Closure, Describe
+  Declaration.
+
 ### Changes
 
 - **Math in the description preview is converted by Plurimath 1.0.2**
