@@ -324,7 +324,6 @@ the intended result, not a regression.
   The extension reads the files of the workspace and its own four settings; it
   runs no program and loads no code from the workspace.
 
-
 ### Changes
 
 - **`unqualified-group-reference` accepts `<>`.** A group reference that is
