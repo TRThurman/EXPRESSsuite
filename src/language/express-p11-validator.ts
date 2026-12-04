@@ -85,7 +85,7 @@ export function registerValidationChecks(services: ExpressP11Services) {
     Select_extension: validator.checkExtensionOfGenericEntitySelect,
     Select_type: validator.checkGenericEntityNeedsExtensible,
     SchemaDefinition: [
-      validator.checkDuplicateInterfacedDeclarations,
+      validator.checkRedundantDeclarations,
       validator.checkReferencesAreImported,
       validator.checkDeclarationNameCasing,
       validator.checkReferenceNameCase,
@@ -107,7 +107,6 @@ export enum ExpressP11Issues {
   AmbiguousAttributeReference = "ambiguous-attribute-reference",
   ExtensionMissingGenericEntity = "extension-missing-generic-entity",
   GenericEntityWithoutExtensible = "generic-entity-without-extensible",
-  DuplicateInterfacedDeclaration = "duplicate-interfaced-declaration",
   RedundantDeclaration = "redundant-declaration",
 }
 
@@ -474,48 +473,45 @@ export class ExpressP11Validator {
   }
 
   /**
-   * ISO 10303-11:2004 10.1 b: "Within a single scope an identifier may be
-   * declared, or explicitly interfaced (see clause 11), once only." Reported in
-   * every schema in whose scope one identifier denotes two or more different
-   * declarations, local or interfaced, of any kind (Table 9); one declaration
-   * reached by several routes counts once (10.1 b, second sentence). Anchored at
-   * the local declaration, or at the interface item or specification that
-   * brought the declaration in, once per declaration. In a long form (WG11 N239) a clash whose
-   * declarations are all of one kind is the warning `redundant-declaration` (project ruling
-   * 2026-12-03: a declaration is redundant if its name duplicates at least one other declaration
-   * name of the same kind); `findingAt_redundant_iff` and `findingAt_duplicate_iff` state what is
-   * reported at each declaration. The scope relation is decided by
-   * `lean/ExpressSuite/Interfaces.lean` (`clash_iff`). Never throws: a failure
-   * to compute a scope reports nothing for that schema.
+   * Project rulings 2026-12-03: each kind of declaration (Table 9) is its own name
+   * domain, disjoint from the others, so declarations of two kinds never clash; and a
+   * declaration is redundant if its name duplicates at least one other declaration name
+   * of the same kind, in a short form as in a long form. ISO 10303-11:2004 10.1 b, "an
+   * identifier may be declared, or explicitly interfaced (see clause 11), once only", is
+   * read per kind. Reported as the warning `redundant-declaration` in every schema in
+   * whose scope one name denotes two or more different declarations, local or
+   * interfaced, of one kind; one declaration reached by several routes counts once
+   * (10.1 b, second sentence). Anchored at the local declaration, or at the interface
+   * item or specification that brought the declaration in, once per declaration. Decided
+   * by `lean/ExpressSuite/Interfaces.lean` (`clash_iff`, `redundantAt_iff`). Never
+   * throws: a failure to compute a scope reports nothing for that schema.
    */
-  checkDuplicateInterfacedDeclarations(schema: SchemaDefinition, accept: ValidationAcceptor): void {
+  checkRedundantDeclarations(schema: SchemaDefinition, accept: ValidationAcceptor): void {
     let clashes: ScopeClash[];
     try {
       clashes = this.typeContainer.getScopeIndex().clashesIn(schema);
     } catch (error) {
-      console.warn(`duplicate-interfaced-declaration skipped for '${schema.name}': ${error instanceof Error ? error.message : String(error)}`);
+      console.warn(`redundant-declaration skipped for '${schema.name}': ${error instanceof Error ? error.message : String(error)}`);
       return;
     }
     for (const clash of clashes) {
-      const kinds = [...new Set(clash.declarations.map((decl) => decl.kind))];
       const schemas = [...new Set(clash.declarations.map((decl) => decl.schema))];
-      const what = kinds.length === 1 ? `${kinds[0]} '${clash.identifier}'` : `Identifier '${clash.identifier}' (${kinds.join(", ")})`;
+      const what = `${clash.declarations[0].kind} '${clash.identifier}'`;
+      const redundant = "a declaration whose name repeats another declaration of the same kind is redundant.";
       let message: string;
-      if (clash.redundant) {
-        message = `${what} is declared more than once in ${schemas[0]}; a declaration whose name repeats another declaration of the same kind is redundant.`;
-      } else if (schemas.length === 1) {
-        message = `${what} is declared more than once in ${schemas[0]} (ISO 10303-11:2004 10.1 b).`;
+      if (schemas.length === 1) {
+        message = `${what} is declared more than once in ${schemas[0]}; ${redundant}`;
       } else {
         const all = clash.declarations.length === 2 ? "both" : "all";
-        message = `${what} is declared in ${schemas.join(" and in ")}; ${all} are visible in ${schema.name} (ISO 10303-11:2004 10.1 b).`;
+        message = `${what} is declared in ${schemas.join(" and in ")}; ${all} are visible in ${schema.name}, and ${redundant}`;
       }
       const relatedInformation = clash.declarations.flatMap((decl) => {
         const range = declarationNameRange(decl);
         return range ? [{ location: { uri: decl.uri, range }, message: `${decl.kind} '${decl.name}' is declared in ${decl.schema}.` }] : [];
       });
       const data: DuplicateDeclarationData = { identifier: clash.identifier, schemas };
-      const severity = clash.redundant ? "warning" : "error";
-      const code = clash.redundant ? ExpressP11Issues.RedundantDeclaration : ExpressP11Issues.DuplicateInterfacedDeclaration;
+      const severity = "warning";
+      const code = ExpressP11Issues.RedundantDeclaration;
       // One diagnostic per declaration, at its first arrival in this schema (a
       // local declaration, or the first interface line that brings it in); a
       // declaration re-exported along several chains is not reported again.

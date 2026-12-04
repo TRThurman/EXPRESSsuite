@@ -30,8 +30,8 @@ INFORMAL = "informal-proposition-validator.ts"
 CHECKS = {
     "redeclaration-not-specialization": (
         ["checkRedeclaredAttributeTypes"], [(MODEL, {"spec", "simpLe", "aggLe", "boundsOk"})], True),
-    "duplicate-interfaced-declaration (and redundant-declaration)": (
-        ["checkDuplicateInterfacedDeclarations"], [(SCOPE_INDEX, None)], False),
+    "redundant-declaration": (
+        ["checkRedundantDeclarations"], [(SCOPE_INDEX, None)], False),
     "index-on-non-aggregate": (
         ["checkIndexQualifierOperands"],
         [(MODEL, {"notIndexable", "indexableSimple", "notIndexableClosed", "mentionsExtensibleSelect"})], True),
@@ -45,7 +45,7 @@ CHECKS = {
     "declaration-name-case": (["checkDeclarationNameCasing", "checkAttributeNameStartsWithLowerCase"], [], False),
     "duplicate-loop-index": (["checkLocalVariablesDoNotDuplicateLoopIndices"], [], False),
 }
-PROVED = {"redeclaration-not-specialization", "duplicate-interfaced-declaration (and redundant-declaration)",
+PROVED = {"redeclaration-not-specialization", "redundant-declaration",
           "index-on-non-aggregate", "ambiguous-attribute-reference", "reference-statement-missing"}
 MESSAGE = re.compile(r"(?:\S+ )*?'?([^' ]+)?'? has a complexity of (\d+)")
 

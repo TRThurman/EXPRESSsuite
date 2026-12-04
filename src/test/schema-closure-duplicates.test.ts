@@ -5,9 +5,9 @@ import { createExpressP11Services } from "../language/express-module.js";
 import { SchemaClosureDuplicateAnalyzer } from "../language/schema-closure-duplicates.js";
 
 /**
- * The command is the on-demand form of `duplicate-interfaced-declaration` and
- * shares its scope index, so these cases state scope semantics (ISO
- * 10303-11:2004 10.1 b, clause 11), not closure semantics.
+ * The command is the on-demand form of `redundant-declaration` and shares its
+ * scope index, so these cases state scope semantics (ISO 10303-11:2004 10.1 b
+ * read per kind, clause 11), not closure semantics.
  */
 async function analyze(source: string, schemaName = "current") {
   const services = createExpressP11Services(EmptyFileSystem).ExpressP11;

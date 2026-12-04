@@ -33,18 +33,18 @@ import {
  *   REFERENCE FROM t brings the constants, entities, functions, procedures and
  *   types declared in t and everything t use's (11.2, fourth sentence; ruling
  *   2026-10-30: the clause wins).
- * - `clashesIn` is `Clash`: one identifier, two or more different
- *   declarations (10.1 b). One declaration reached by several routes counts
- *   once (10.1 b, second sentence). Implicit interfaces (11.4) bring no
- *   identifier and play no part.
+ * - `clashesIn` is `Clash`: one name, two or more different declarations of
+ *   one kind. One declaration reached by several routes counts once (10.1 b,
+ *   second sentence). Implicit interfaces (11.4) bring no identifier and play
+ *   no part.
  *
- * Identifier keys (project rulings 2026-10-29 and 2026-10-30): in a short
- * form, an entity name is case-significant and every other kind is compared
- * without regard to case; in a long form (schema name ending `_lf`, WG11
- * N239) every identifier is compared without regard to case, and declarations
- * that are all of one kind under one identifier are a redundancy rather than a
- * clash (project ruling 2026-12-03: a declaration is redundant if its name
- * duplicates at least one other declaration name of the same kind).
+ * Identifier keys. Each kind of declaration is its own name domain, disjoint
+ * from the others, so the key is the kind and the name (project ruling
+ * 2026-12-03; 10.1 b counts an identifier once across kinds). Names (project
+ * rulings 2026-10-29 and 2026-10-30): in a short form, an entity name is
+ * case-significant and every other kind is compared without regard to case;
+ * in a long form (schema name ending `_lf`, WG11 N239) every name is compared
+ * without regard to case.
  */
 export type ScopeDeclKind = "ENTITY" | "TYPE" | "FUNCTION" | "PROCEDURE" | "RULE" | "SUBTYPE_CONSTRAINT" | "CONSTANT";
 
@@ -82,8 +82,6 @@ export type ScopeClash = {
   /** Every arrival in this schema under the key. */
   arrivals: ScopeArrival[];
   longForm: boolean;
-  /** Long forms only: every declaration is of one kind (`redundantKey` in lean/ExpressSuite/Interfaces.lean). */
-  redundant: boolean;
 };
 
 type ExportEntry = { decl: ScopeDecl; effectiveName: string; chain: string[] };
@@ -325,8 +323,7 @@ export class ExpressP11ScopeIndex {
         declarations.push(arrival.decl);
       }
       if (declarations.length < 2) continue;
-      const redundant = longForm && allEqual(declarations.map((decl) => decl.kind));
-      clashes.push({ identifier: arrivals[0].effectiveName, key, declarations, arrivals, longForm, redundant });
+      clashes.push({ identifier: arrivals[0].effectiveName, key, declarations, arrivals, longForm });
     }
     clashes.sort((left, right) => left.key.localeCompare(right.key));
     this.clashCache.set(schema, clashes);
@@ -439,13 +436,10 @@ function resolveIn(pool: ExportEntry[], written: string): ExportEntry[] {
   return pool.filter((entry) => entry.decl.kind !== "ENTITY" && entry.effectiveName.toLowerCase() === lower);
 }
 
+/** `key` in lean/ExpressSuite/Interfaces.lean: the kind, then the name as the case rules compare it. */
 function scopeKey(arrival: ScopeArrival, longForm: boolean): string {
-  if (longForm) return arrival.effectiveName.toLowerCase();
-  return arrival.decl.kind === "ENTITY" ? arrival.effectiveName : arrival.effectiveName.toLowerCase();
-}
-
-function allEqual(values: string[]): boolean {
-  return values.every((value) => value === values[0]);
+  const name = longForm || arrival.decl.kind !== "ENTITY" ? arrival.effectiveName.toLowerCase() : arrival.effectiveName;
+  return `${arrival.decl.kind} ${name}`;
 }
 
 export function documentUriOf(node: AstNode): string {

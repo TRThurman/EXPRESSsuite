@@ -37,20 +37,24 @@
   another case than its declaration, which does not bind in a short form
   (`reference-name-case` reports it); entity references in that position
   were already reported. The long forms are unchanged.
-- **In a long form, a name repeated by declarations of one kind is redundant,
-  whatever their text** (issue 98; project ruling 2026-12-03: a declaration is
-  redundant if its name duplicates at least one other declaration name of the
-  same kind). `redundant-declaration` (warning) used to require the
-  declarations to have identical text after remarks, white space and case were
-  normalised, and reported two entities `a` with different attributes as the
-  error `duplicate-interfaced-declaration`. Now every declaration under a
-  repeated name in a long form is the warning when all of them are of one
-  kind, and the error when two kinds share the name (an entity and a type
-  `a`). Short forms are unchanged: there a repeated name is always the error
-  (ISO 10303-11:2004 10.1 b). What is reported at each declaration is proved
-  in Lean (`findingAt_redundant_iff`, `findingAt_duplicate_iff`,
-  `lean/ExpressSuite/Interfaces.lean`). SMRL v8 is unchanged: its long forms
-  repeat no name.
+- **Each kind of declaration is its own name domain, and a name repeated
+  within one kind is redundant** (issue 98; project rulings 2026-12-03).
+  Declarations of two kinds (entity, type, function, procedure, rule,
+  constant, subtype constraint) never clash: an entity `foo` and a type `foo`
+  in one scope are no longer reported. ISO 10303-11:2004 10.1 b, which allows
+  an identifier to be declared or explicitly interfaced once only in a scope,
+  is read per kind. A declaration is redundant if its name duplicates at
+  least one other declaration name of the same kind, in a short form as in a
+  long form and whatever the text of the declarations: the warning
+  `redundant-declaration`, which before applied only to identical text in a
+  long form. The error `duplicate-interfaced-declaration` is retired, and the
+  command **Detect Duplicate Declarations in Schema Closure** lists its
+  findings as `redundant-declaration` warnings. Proved in Lean
+  (`redundantAt_iff`, `key_ne_of_kind_ne`,
+  `lean/ExpressSuite/Interfaces.lean`). SMRL v8: the 229 errors
+  `duplicate-interfaced-declaration` (204 entity, 25 type names, each repeated
+  within one kind) are now 229 warnings `redundant-declaration` at the same
+  places; the long forms repeat no name.
 - **`annotation-first-sentence-attribute-link` checks the descriptions of
   entities only** (issue 155). The first sentence of an entity's description
   is reported when it links an attribute: one the entity declares, one it

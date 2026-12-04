@@ -11,9 +11,10 @@ import type {
 } from "../shared/schema-closure-duplicates.js";
 
 /**
- * The on-demand form of the `duplicate-interfaced-declaration` check: the
- * identifiers that denote two or more declarations in the scope of the schema
- * at the cursor (ISO 10303-11:2004 10.1 b), computed by the same scope index
+ * The on-demand form of the `redundant-declaration` check: the names that
+ * denote two or more declarations of one kind in the scope of the schema at
+ * the cursor (ISO 10303-11:2004 10.1 b read per kind, project ruling
+ * 2026-12-03), computed by the same scope index
  * the validator uses, so the command and the Problems view never disagree.
  */
 export class SchemaClosureDuplicateAnalyzer {

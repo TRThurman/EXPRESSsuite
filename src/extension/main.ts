@@ -335,7 +335,7 @@ function registerViewerCommands(context: vscode.ExtensionContext): void {
             const diagnosticsByUri = new Map<string, vscode.Diagnostic[]>();
             for (const conflict of result.conflicts) {
               const schemas = [...new Set(conflict.locations.map((location) => location.schema))].sort();
-              const message = `${conflict.category} '${conflict.name}' is declared more than once among the declarations visible in '${result.schema}': ${schemas.join(", ")} (ISO 10303-11:2004 10.1 b).`;
+              const message = `${conflict.category} '${conflict.name}' is declared more than once among the declarations visible in '${result.schema}': ${schemas.join(", ")}; a declaration whose name repeats another declaration of the same kind is redundant.`;
               for (const location of conflict.locations) {
                 const diagnostic = new vscode.Diagnostic(
                   new vscode.Range(
@@ -345,10 +345,10 @@ function registerViewerCommands(context: vscode.ExtensionContext): void {
                     location.range.end.character,
                   ),
                   message,
-                  vscode.DiagnosticSeverity.Error,
+                  vscode.DiagnosticSeverity.Warning,
                 );
                 diagnostic.source = "EXPRESSsuite";
-                diagnostic.code = "duplicate-interfaced-declaration";
+                diagnostic.code = "redundant-declaration";
                 diagnostic.relatedInformation = conflict.locations
                   .filter((candidate) => candidate !== location)
                   .map((candidate) => new vscode.DiagnosticRelatedInformation(
