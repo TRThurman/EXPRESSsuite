@@ -109,6 +109,7 @@
   Description, Show EXPRESS-G Diagram, Send Selection to AsciiMath
   Playground, Detect Duplicate Declarations in Schema Closure, Describe
   Declaration.
+
 ### Changes
 
 - **Math in the description preview is converted by Plurimath 1.0.2**
@@ -322,6 +323,7 @@ the intended result, not a regression.
   an EXPRESS file showed as plain text, with no checks, and nothing said why.
   The extension reads the files of the workspace and its own four settings; it
   runs no program and loads no code from the workspace.
+
 
 ### Changes
 
