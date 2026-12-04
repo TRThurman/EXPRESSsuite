@@ -4,6 +4,13 @@
 
 ### Changes to the findings of an existing workspace
 
+- **Every informal proposition signature shall be among the last entries of
+  its entity or type.** `informal-proposition-misplaced-signature` checked
+  only the last `--IPn:` signature of a declaration, so a `--IP1:` followed by
+  a `WHERE` clause went unreported when a `--IP2:` stood just before
+  `END_ENTITY`. Each signature is now checked: from it to the `END` statement
+  there may be only white space and further signatures. SMRL v8 is unchanged.
+  Found by the edge-case tests written for issue 98.
 - **Every extension of a `GENERIC_ENTITY` select in a short form schema shall
   be `EXTENSIBLE GENERIC_ENTITY`.** ISO 10303-11:2004 8.4.2: "All extensions of
   that select data type shall be generic-entity select data types and shall
