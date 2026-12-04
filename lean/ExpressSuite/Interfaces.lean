@@ -37,6 +37,10 @@
     export_ignores_reference   REFERENCE specifications never feed Export (11.3)
     mem_visibleIn_iff    visibleIn computes exactly Visible
     clash_iff            clashesIn reports exactly the Clash keys
+    reported_iff         reportedIn, the reference check
+                         (reference-statement-missing), reports a reference to
+                         a declaration of another schema exactly when no item
+                         visible in the schema is that declaration
 
   Keys: in a short form an entity name is case-significant and every other
   kind is compared without regard to case (rulings 2026-10-29/30); in a long
@@ -477,6 +481,235 @@ theorem clash_iff {ws : Workspace} {E : Table}
     have hj' := (mem_visibleIn_iff hE).mpr hj
     exact ⟨⟨i, hi', hki⟩, i, hi', hki, j, hj', hkj, hij⟩
 
+/-! ## reference-statement-missing: a reference the schema's interfaces do not bring in
+
+  `checkReferencesAreImported` (express-p11-validator.ts) looks at a reference in
+  schema s that binds to a declaration d of another schema t, of one of the kinds
+  in `Kind.checked`. It accepts the reference when t is interfaced whole by a
+  REFERENCE (`fullyReferencedSchemas`), when t is interfaced whole by a USE and d
+  is a named data type (`fullyUsedSchemas`), when d is listed in a specification
+  of t (`importedResourcesIndex`), or when d is among `visibleDefinitions`, the
+  schema's named data types, every listed item, and what each schema it interfaces
+  whole exports (`getAllResources(schema, true)`); otherwise it reports the
+  reference. `reportedIn` transcribes that decision; `reported_iff` proves it
+  reports exactly the declarations outside `Visible`. -/
+
+/-- The kinds the check looks at: the targets of a reference other than an attribute, a rule or a subtype constraint. -/
+def Kind.checked : Kind → Bool
+  | .entity | .type | .constant | .function | .procedure => true
+  | _ => false
+
+theorem Kind.referenceable_of_checked {k : Kind} (h : k.checked = true) : k.referenceable = true := by
+  cases k <;> simp_all [Kind.checked, Kind.referenceable]
+
+def DeclaredIn (ws : Workspace) (t : String) (d : Decl) : Prop :=
+  ∃ sch, ws t = some sch ∧ d ∈ sch.decls
+
+/-- Where a listed item is picked: USE from what the target exports (11.1), REFERENCE from what it may reference (11.2). -/
+def poolOf (ws : Workspace) (E : Table) (sp : Spec) : List Item :=
+  if sp.mode = .use then E sp.target else referenceableIn ws E sp.target
+
+def listedItems (ws : Workspace) (E : Table) (sp : Spec) : List Item :=
+  match sp.items with
+  | none => []
+  | some l => l.flatMap (pick (poolOf ws E sp))
+
+/-- `fullyReferencedSchemas` (m = ref) and `fullyUsedSchemas` (m = use). -/
+def fullFrom (sch : Schema) (m : Mode) (t : String) : Bool :=
+  sch.specs.any (fun sp => sp.mode == m && sp.items.isNone && sp.target == t)
+
+/-- `importedResourcesIndex.get(t)`: d is listed in a specification of t. -/
+def listedFrom (ws : Workspace) (E : Table) (sch : Schema) (t : String) (d : Decl) : Bool :=
+  sch.specs.any (fun sp => sp.target == t && (listedItems ws E sp).any (fun i => i.decl == d))
+
+/-- What one specification adds to `visibleDefinitions`: what its target exports when it has no list (both modes, since a
+    REFERENCE does not chain, 11.3), otherwise its listed items. -/
+def wholeOrListed (ws : Workspace) (E : Table) (sp : Spec) : List Item :=
+  match sp.items with
+  | none => E sp.target
+  | some _ => listedItems ws E sp
+
+/-- `visibleDefinitions`: the schema's named data types, every listed item, and what each whole interface brings along USE chains. -/
+def closureOf (ws : Workspace) (E : Table) (sch : Schema) : List Decl :=
+  (localsOf sch).map Item.decl ++ sch.specs.flatMap (fun sp => (wholeOrListed ws E sp).map Item.decl)
+
+/-- The check: `true` when a reference in s to the declaration d of t is reported. -/
+def reportedIn (ws : Workspace) (E : Table) (s t : String) (d : Decl) : Bool :=
+  match ws s with
+  | none => false
+  | some sch =>
+    (match ws t with
+     | none => false
+     | some scht => scht.decls.contains d) &&
+    t != s && d.kind.checked &&
+    !(fullFrom sch .ref t || (fullFrom sch .use t && d.kind.namedType) ||
+      listedFrom ws E sch t d || (closureOf ws E sch).contains d)
+
+theorem mem_listedItems {ws : Workspace} {E : Table} {sp : Spec} {i : Item} :
+    i ∈ listedItems ws E sp ↔
+      ∃ l p j, sp.items = some l ∧ p ∈ l ∧ j ∈ poolOf ws E sp ∧ j.name = p.1 ∧ i = ⟨j.decl, rename p.1 p.2⟩ := by
+  unfold listedItems
+  constructor
+  · intro h
+    split at h
+    · simp at h
+    · rename_i l hl
+      obtain ⟨p, hp, hjp⟩ := List.mem_flatMap.mp h
+      obtain ⟨j, hj, hn, rfl⟩ := mem_pick.mp hjp
+      exact ⟨l, p, j, hl, hp, hj, hn, rfl⟩
+  · rintro ⟨l, p, j, hl, hp, hj, hn, rfl⟩
+    simp only [hl]
+    exact List.mem_flatMap.mpr ⟨p, hp, mem_pick.mpr ⟨j, hj, hn, rfl⟩⟩
+
+/-- A listed item is visible. -/
+theorem visible_of_listed {ws : Workspace} {E : Table}
+    (hE : ∀ t j, j ∈ E t ↔ Export ws t j) {s : String} {sch : Schema} (hs : ws s = some sch)
+    {sp : Spec} (hsp : sp ∈ sch.specs) {i : Item} (hi : i ∈ listedItems ws E sp) : Visible ws s i := by
+  obtain ⟨l, p, j, hl, hp, hj, hn, rfl⟩ := mem_listedItems.mp hi
+  unfold poolOf at hj
+  by_cases hm : sp.mode = .use
+  · simp only [hm, if_true] at hj
+    exact Visible.useItem hs hsp hm hl hp ((hE _ _).mp hj) hn
+  · have href : sp.mode = .ref := by
+      cases h : sp.mode with
+      | use => exact absurd h hm
+      | ref => rfl
+    simp only [hm, if_false] at hj
+    exact Visible.refItem hs hsp href hl hp ((mem_referenceableIn_iff hE).mp hj) hn
+
+/-- What the check accepts is visible. -/
+theorem visible_of_accepted {ws : Workspace} {E : Table}
+    (hE : ∀ t j, j ∈ E t ↔ Export ws t j) {s t : String} {sch : Schema} (hs : ws s = some sch)
+    {d : Decl} (hd : DeclaredIn ws t d) (hk : d.kind.checked = true)
+    (hacc : (fullFrom sch .ref t || (fullFrom sch .use t && d.kind.namedType) ||
+      listedFrom ws E sch t d || (closureOf ws E sch).contains d) = true) :
+    ∃ i, Visible ws s i ∧ i.decl = d := by
+  obtain ⟨scht, ht, hdt⟩ := hd
+  simp only [Bool.or_eq_true, Bool.and_eq_true] at hacc
+  rcases hacc with ((hr | ⟨hu, hnt⟩) | hl) | hc
+  · obtain ⟨sp, hsp, hsp'⟩ := List.any_eq_true.mp hr
+    simp only [Bool.and_eq_true, beq_iff_eq, Option.isNone_iff_eq_none] at hsp'
+    obtain ⟨⟨hm, hi⟩, rfl⟩ := hsp'
+    exact ⟨⟨d, d.name⟩, Visible.refAll hs hsp hm hi
+      (Or.inl ⟨scht, d, ht, hdt, Kind.referenceable_of_checked hk, rfl⟩), rfl⟩
+  · obtain ⟨sp, hsp, hsp'⟩ := List.any_eq_true.mp hu
+    simp only [Bool.and_eq_true, beq_iff_eq, Option.isNone_iff_eq_none] at hsp'
+    obtain ⟨⟨hm, hi⟩, rfl⟩ := hsp'
+    exact ⟨⟨d, d.name⟩, Visible.useAll hs hsp hm hi (Export.decl ht hdt hnt), rfl⟩
+  · obtain ⟨sp, hsp, hsp'⟩ := List.any_eq_true.mp hl
+    simp only [Bool.and_eq_true, beq_iff_eq] at hsp'
+    obtain ⟨-, hany⟩ := hsp'
+    obtain ⟨i, hi, hid⟩ := List.any_eq_true.mp hany
+    exact ⟨i, visible_of_listed hE hs hsp hi, by simpa using hid⟩
+  · have hmem : d ∈ closureOf ws E sch := by simpa using hc
+    unfold closureOf at hmem
+    rcases List.mem_append.mp hmem with hloc | hflat
+    · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hloc
+      obtain ⟨d', hd', -, rfl⟩ := mem_localsOf.mp hj
+      exact ⟨⟨d', d'.name⟩, Visible.decl hs hd', rfl⟩
+    · obtain ⟨sp, hsp, hjm⟩ := List.mem_flatMap.mp hflat
+      obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hjm
+      cases hi : sp.items with
+      | none =>
+        simp only [wholeOrListed, hi] at hj
+        have hex := (hE _ _).mp hj
+        by_cases hm : sp.mode = .use
+        · exact ⟨j, Visible.useAll hs hsp hm hi hex, rfl⟩
+        · have href : sp.mode = .ref := by
+            cases h : sp.mode with
+            | use => exact absurd h hm
+            | ref => rfl
+          exact ⟨j, Visible.refAll hs hsp href hi (Or.inr hex), rfl⟩
+      | some l =>
+        simp only [wholeOrListed, hi] at hj
+        exact ⟨j, visible_of_listed hE hs hsp hj, rfl⟩
+
+/-- What is visible, and declared in another schema, the check accepts. -/
+theorem accepted_of_visible {ws : Workspace} {E : Table}
+    (hE : ∀ t j, j ∈ E t ↔ Export ws t j) {s t : String} {sch : Schema} (hs : ws s = some sch)
+    {d : Decl} (hd : DeclaredIn ws t d) (hts : t ≠ s)
+    (huniq : ∀ u v su sv, ws u = some su → ws v = some sv → d ∈ su.decls → d ∈ sv.decls → u = v)
+    {i : Item} (hvis : Visible ws s i) (hid : i.decl = d) :
+    (fullFrom sch .ref t || (fullFrom sch .use t && d.kind.namedType) ||
+      listedFrom ws E sch t d || (closureOf ws E sch).contains d) = true := by
+  obtain ⟨scht, ht, hdt⟩ := hd
+  -- membership in the closure through one specification
+  have viaSpec : ∀ sp, sp ∈ sch.specs → ∀ j, j.decl = d →
+      j ∈ wholeOrListed ws E sp →
+      (closureOf ws E sch).contains d = true := by
+    intro sp hsp j hjd hj
+    have : d ∈ closureOf ws E sch := by
+      unfold closureOf
+      exact List.mem_append.mpr (Or.inr (List.mem_flatMap.mpr ⟨sp, hsp, List.mem_map.mpr ⟨j, hj, hjd⟩⟩))
+    simpa using this
+  have closed : (closureOf ws E sch).contains d = true →
+      (fullFrom sch .ref t || (fullFrom sch .use t && d.kind.namedType) ||
+        listedFrom ws E sch t d || (closureOf ws E sch).contains d) = true := by
+    intro h; simp only [h, Bool.or_true]
+  cases hvis with
+  | decl hs' hd' =>
+    rw [hs] at hs'; cases hs'
+    exact absurd (huniq _ _ _ _ ht hs hdt (hid ▸ hd')) hts
+  | useAll hs' hsp hm hi hex =>
+    rw [hs] at hs'; cases hs'
+    apply closed
+    exact viaSpec _ hsp _ hid (by simp only [wholeOrListed, hi]; exact (hE _ _).mpr hex)
+  | useItem hs' hsp hm hl hp hex hn =>
+    rw [hs] at hs'; cases hs'
+    apply closed
+    refine viaSpec _ hsp _ hid ?_
+    simp only [wholeOrListed, hl]
+    exact mem_listedItems.mpr ⟨_, _, _, hl, hp, by simp only [poolOf, hm, if_true]; exact (hE _ _).mpr hex, hn, rfl⟩
+  | refAll hs' hsp hm hi href =>
+    rw [hs] at hs'; cases hs'
+    rcases href with ⟨schr, d', hr, hd', -, rfl⟩ | hex
+    · -- the target declares d itself: t is that target, interfaced whole by REFERENCE
+      have htarget := huniq _ _ _ _ ht hr hdt (hid ▸ hd')
+      have : fullFrom sch .ref t = true := by
+        unfold fullFrom
+        exact List.any_eq_true.mpr ⟨_, hsp, by simp [hm, hi, htarget]⟩
+      simp [this]
+    · apply closed
+      exact viaSpec _ hsp _ hid (by simp only [wholeOrListed, hi]; exact (hE _ _).mpr hex)
+  | refItem hs' hsp hm hl hp href hn =>
+    rw [hs] at hs'; cases hs'
+    apply closed
+    refine viaSpec _ hsp _ hid ?_
+    simp only [wholeOrListed, hl]
+    exact mem_listedItems.mpr ⟨_, _, _, hl, hp,
+      by rw [poolOf, if_neg (by rw [hm]; decide)]; exact (mem_referenceableIn_iff hE).mpr href, hn, rfl⟩
+
+/-- `reference-statement-missing`: the check reports a reference in s to a declaration d
+    of another schema t, of a checked kind, exactly when no item visible in s (`Visible`,
+    clause 11) is that declaration. A declaration belongs to one schema (`huniq`). -/
+theorem reported_iff {ws : Workspace} {E : Table}
+    (hE : ∀ t j, j ∈ E t ↔ Export ws t j) {s t : String} {sch : Schema} (hs : ws s = some sch)
+    {d : Decl}
+    (huniq : ∀ u v su sv, ws u = some su → ws v = some sv → d ∈ su.decls → d ∈ sv.decls → u = v) :
+    reportedIn ws E s t d = true ↔
+      DeclaredIn ws t d ∧ t ≠ s ∧ d.kind.checked = true ∧ ¬ ∃ i, Visible ws s i ∧ i.decl = d := by
+  have hdecl : (match ws t with | none => false | some scht => scht.decls.contains d) = true ↔ DeclaredIn ws t d := by
+    unfold DeclaredIn
+    cases h : ws t with
+    | none => simp
+    | some scht => simp
+  unfold reportedIn
+  simp only [hs, Bool.and_eq_true, Bool.not_eq_true', bne_iff_ne, ne_eq]
+  constructor
+  · rintro ⟨⟨⟨hd, hts⟩, hk⟩, hnacc⟩
+    have hd' := hdecl.mp hd
+    refine ⟨hd', hts, hk, ?_⟩
+    rintro ⟨i, hvis, hid⟩
+    have := accepted_of_visible hE hs hd' hts huniq hvis hid
+    rw [this] at hnacc
+    exact Bool.noConfusion hnacc
+  · rintro ⟨hd', hts, hk, hnvis⟩
+    refine ⟨⟨⟨hdecl.mpr hd', hts⟩, hk⟩, ?_⟩
+    cases hacc : (fullFrom sch .ref t || (fullFrom sch .use t && d.kind.namedType) ||
+        listedFrom ws E sch t d || (closureOf ws E sch).contains d) with
+    | false => rfl
+    | true => exact absurd (visible_of_accepted hE hs hd' hk hacc) hnvis
+
 /-! ## Build-checked examples -/
 
 def ofList (l : List (String × Schema)) : Workspace :=
@@ -613,11 +846,52 @@ def wOnto : Workspace := ofList [
 #guard clashes wOnto false "B" = ["y"]
 #guard clashes wOnto false "R" = ["y"]
 
+-- reference-statement-missing (`reportedIn`, `reported_iff`). t declares an entity, a
+-- function, a constant and a procedure; each schema below refers to all four.
+def C (id : Nat) (name : String) : Decl := ⟨id, .constant, name⟩
+def P (id : Nat) (name : String) : Decl := ⟨id, .procedure, name⟩
+def wRefs : Workspace := ofList [
+  ("t", ⟨[E 1 "e", F 2 "f", C 3 "c", P 4 "p"], []⟩),
+  ("none", ⟨[], []⟩),
+  ("useAll", ⟨[], [useAll "t"]⟩),
+  ("refAll", ⟨[], [refAll "t"]⟩),
+  ("useE", ⟨[], [useSome "t" [("e", none)]]⟩),
+  ("refF", ⟨[], [refSome "t" [("f", none)]]⟩),
+  ("refFRenamed", ⟨[], [refSome "t" [("f", some "g")]]⟩),
+  ("uUse", ⟨[], [useAll "t"]⟩),
+  ("uRef", ⟨[], [refAll "t"]⟩),
+  ("useUUse", ⟨[], [useAll "uUse"]⟩),
+  ("refUUse", ⟨[], [refAll "uUse"]⟩),
+  ("refURef", ⟨[], [refAll "uRef"]⟩),
+  ("useURef", ⟨[], [useAll "uRef"]⟩)]
+/-- Which of e, f, c, p a reference in s reports. -/
+def reportedOf (s : String) : List Bool :=
+  [E 1 "e", F 2 "f", C 3 "c", P 4 "p"].map (reportedIn wRefs (table wRefs) s "t")
+#guard reportedOf "none" = [true, true, true, true]
+-- 11.1: a USE with no list interfaces the named data types only.
+#guard reportedOf "useAll" = [false, true, true, true]
+-- 11.2: a REFERENCE with no list makes every declaration visible.
+#guard reportedOf "refAll" = [false, false, false, false]
+#guard reportedOf "useE" = [false, true, true, true]
+#guard reportedOf "refF" = [true, false, true, true]
+-- A rename keeps the declaration: the reference is to f, written g.
+#guard reportedOf "refFRenamed" = [true, false, true, true]
+-- 11.1 and 11.3: a USE chain carries the named data types along.
+#guard reportedOf "useUUse" = [false, true, true, true]
+-- 11.2: a full REFERENCE sees what the foreign schema use's ...
+#guard reportedOf "refUUse" = [false, true, true, true]
+-- ... but not what it reference's (11.3: "it is not possible to chain reference's").
+#guard reportedOf "refURef" = [true, true, true, true]
+#guard reportedOf "useURef" = [true, true, true, true]
+-- A declaration of the schema itself is never reported.
+#guard reportedIn wRefs (table wRefs) "t" "t" (F 2 "f") = false
+
 #print axioms iterate_sound
 #print axioms export_complete
 #print axioms export_of_stable
 #print axioms export_ignores_reference
 #print axioms mem_visibleIn_iff
 #print axioms clash_iff
+#print axioms reported_iff
 
 end Interfaces

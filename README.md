@@ -160,6 +160,20 @@ standard VS Code **Problems** view:
   identical repeated definitions are the warning `redundant-declaration`
   (WG11 N239). The scope relation is proved in
   `lean/ExpressSuite/Interfaces.lean`.
+- **References outside the interfaces** — a reference to a declaration of
+  another schema is an error unless the schema's interface specifications make
+  it visible (ISO 10303-11:2004 clause 11): `reference-statement-missing`,
+  with a quick fix that adds a `REFERENCE FROM`, or
+  `reference-statement-incomplete` when the other schema is already
+  interfaced with a list that does not name it, with a quick fix that adds the
+  name to the `REFERENCE FROM` list of that schema when there is one. A
+  `USE FROM` with no list brings the entities and types of the other schema
+  and what it use's (11.1); a `REFERENCE FROM` with no list brings every
+  declaration of it other than a rule or subtype constraint, and what it
+  use's, never what it reference's (11.2, 11.3). Entity, type, constant,
+  function and procedure references are checked, function and procedure
+  calls included. The check is proved to report exactly the references
+  outside that scope in `lean/ExpressSuite/Interfaces.lean` (`reported_iff`).
 - **Duplicate loop indices** — a `LOCAL` variable must not redeclare the
   index implicitly declared by a `REPEAT` increment control. Loop-index and
   variable names are compared without regard to case.

@@ -1,7 +1,7 @@
 # Lean 4 proofs behind EXPRESSsuite's type checks
 
-Machine-checked ground truth for the attribute-reference scope and for four
-SC4 validation diagnostics:
+Machine-checked ground truth for the attribute-reference scope and for these
+validation diagnostics:
 
 - attribute and group reference scope — ISO 10303-11:2004 12.7.3 (`x.a`: the
   entity, a supertype or a subtype; after `x\E`: E's own declaration;
@@ -20,6 +20,11 @@ SC4 validation diagnostics:
   (SelectExtension.lean); the TypeScript is `selectMembers` in
   `src/language/type-system/express-type-builder.ts` and `implicitClosure` in
   `src/language/express-p11-implicit-interfaces.ts`.
+- `reference-statement-missing` and `reference-statement-incomplete` — ISO
+  10303-11:2004 clause 11: a reference to a declaration of another schema is
+  reported exactly when no item visible in the schema (`Visible`) is that
+  declaration. Decision procedure: `reportedIn` (Interfaces.lean), a
+  transcription of `checkReferencesAreImported`; theorem `reported_iff`.
 - `index-on-non-aggregate` — ISO 10303-11:2004 12.6.1: the operand of an index
   qualifier shall be an aggregate value. Predicate: `notIndexable` (IndexOperand.lean):
   no value of the type can be indexed by any of the three indexing operators
@@ -62,7 +67,7 @@ cited in `src/`, `docs/` and this README occurs in the Lean code
 | `ExpressSuite/SelectExtension.lean` | SELECT declarations (`Decl`, `Family`); the domain of a select in a family of extensions: `declared` (its own items after those of its bases), `added` (the items of the selects based on it, transitively), `domain`, `asTy`; `lookup_append`, `declared_append` (a further select never changes what another select declares, so an extension does not admit the items of the other extensions of its base). The specification of a schema (clause 11, 11.4): `Item`, `Universe`, `step` (one round of 11.4), `specIter`, `Closed`; `closed_of_stable`, `closed_refs`, `closed_base` (a closed specification holds the base of every extension it holds); `domainIn` (the domain over the specification's selects), `domainFollow` (what the type builder computes); `domainFollow_eq`; `nameOf`, `prune` (a select's selectable items outside the specification are dropped, 11.4.2), `domainPruned`; `prune_append`, `domainPruned_follow` | proved, no `sorry`; the unit-test family, the multi-schema redeclarations, the specifications of the 11.4 and 11.4.2 EXAMPLEs, and the pruning of selectable items `#guard` |
 | `ExpressSuite/Cases.lean` | the five wg12-step redeclarations (PRs #233 to #237) encoded from the published SMRLv8 text, the negative controls, and the standard's 9.2.3.4 EXAMPLE 2 and EXAMPLE 3; one supertype table for all of them, proved closed (`table_closed`), with every case type `entOk` for it | `#guard`, build-checked |
 | `ExpressSuite/FpReproGt.lean` | two further valid narrowings (geometric_tolerance ARM) that a relation resolving only the NEW operand rejects | `#guard`, build-checked |
-| `ExpressSuite/Interfaces.lean` | schema scopes (10.1 b, clause 11): `Export` (USE re-export), `Visible`, `Clash`; `step`/`iterate` (the implementation's loop), `visibleIn`, `clashesIn`; `iterate_sound`, `export_complete`, `export_of_stable` (the stop condition is exact), `export_ignores_reference` (11.3), `mem_visibleIn_iff`, `clash_iff` | proved, no `sorry`; the 3074 shape, 11.3 EXAMPLE 2 (plain and chained), lists, renames (including onto a listed name), three-way clashes, propagation by USE, REFERENCE and listed item, USE-plus-REFERENCE routes, function-versus-rule referenceability, cycles and the case rules `#guard` |
+| `ExpressSuite/Interfaces.lean` | schema scopes (10.1 b, clause 11): `Export` (USE re-export), `Visible`, `Clash`; `step`/`iterate` (the implementation's loop), `visibleIn`, `clashesIn`; `iterate_sound`, `export_complete`, `export_of_stable` (the stop condition is exact), `export_ignores_reference` (11.3), `mem_visibleIn_iff`, `clash_iff`; `reportedIn` (the reference check), `visible_of_accepted`, `accepted_of_visible`, `reported_iff` (it reports exactly the declarations outside `Visible`) | proved, no `sorry`; for the reference check, USE and REFERENCE with and without lists, renames, chains (11.1 to 11.3) and the four kinds of declaration `#guard`; the 3074 shape, 11.3 EXAMPLE 2 (plain and chained), lists, renames (including onto a listed name), three-way clashes, propagation by USE, REFERENCE and listed item, USE-plus-REFERENCE routes, function-versus-rule referenceability, cycles and the case rules `#guard` |
 | `ExpressSuite/Inheritance.lean` | finite inheritance graph; `Visible` (12.7.3) and `SameGraph` (12.7.4) as reachability; `visible` (ancestors then descendants, breadth-first, duplicate-free) and `component`; `mem_visible_iff`, `component_is_group_scope`, `visible_sub_component`, `visible_mono`, `resolve_unique`, `resolve_ambiguous_iff` (ambiguous exactly when two entities among the entity and its supertypes declare the name, at any depth), `resolve_below`, `ambiguous_stable` (a further subtype never changes whether a reference is ambiguous), `resolveAfterGroup_unique`, `visible_head`; termination of the fuelled closure by a pigeonhole lemma | proved, no `sorry`; b_spline, 9.2.3.3 and 12.7.3 examples `#guard` |
 
 Axioms (`#print axioms`): `propext`, `Classical.choice`, `Quot.sound` only.

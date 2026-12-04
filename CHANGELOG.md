@@ -18,6 +18,25 @@
   rc7 682 (23 before). The long forms have none: a long form is written in
   the language of ISO 10303-11:1994 (Annex G.5), which has no `EXTENSIBLE`,
   `GENERIC_ENTITY` or `BASED_ON`.
+- **A reference outside the interfaces is reported for every kind of
+  declaration** (issue 98). `reference-statement-missing` never checked a
+  call of a function or a procedure: it tested the target against the wrong
+  node kind. Such a call is now reported when no interface specification of
+  the schema makes the function or procedure visible. A `USE FROM` with no
+  list now covers only the entities and types of its schema (ISO
+  10303-11:2004 11.1), so a constant, function or procedure of that schema
+  needs a `REFERENCE FROM`. The check is proved in Lean to report exactly the
+  references to declarations outside the schema's scope (`reported_iff`,
+  `lean/ExpressSuite/Interfaces.lean`). SMRL v8 has 40 errors more, all
+  function calls, each checked: 33 `reference-statement-missing` (169, 136
+  before) and 7 `reference-statement-incomplete` (none before). In 16 the
+  interfaces never make the function visible, e.g.
+  `modules/schematic_element/mim.exp` calls `using_representations` while it
+  uses `representation_schema` with a list that does not name it. In 24 the
+  function is listed in a `REFERENCE FROM` whose schema name is written in
+  another case than its declaration, which does not bind in a short form
+  (`reference-name-case` reports it); entity references in that position
+  were already reported. The long forms are unchanged.
 - **`annotation-first-sentence-attribute-link` checks the descriptions of
   entities only** (issue 155). The first sentence of an entity's description
   is reported when it links an attribute: one the entity declares, one it

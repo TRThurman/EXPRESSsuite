@@ -18,9 +18,9 @@ correctness: several of the classes below are known false positives.
 The corpus folder loaded as one workspace with the extension's default
 settings: `useOptimizedConfiguration` on, so files whose name contains `lf`
 or `concatenated` and the `business_object_models` folder are not loaded.
-1,287 of the 1,410 files load; 6,936 diagnostics
-(4,146 error, 704 information, 2,086 warning) in
-414 files. `files` maps file to code to the 1-based start
+1,287 of the 1,410 files load; 6,976 diagnostics
+(4,186 error, 704 information, 2,086 warning) in
+416 files. `files` maps file to code to the 1-based start
 line of every diagnostic. `parseErrors` lists the files with lexer or parser
 errors: only `modules/solid_with_local_modification/Revisedent.exp`, a
 26-line fragment the distribution ships beside the module, not a schema.
@@ -33,10 +33,11 @@ errors: only `modules/solid_with_local_modification/Revisedent.exp`, a
 | extension-missing-generic-entity         |    610 |
 | reference-name-case                      |    345 |
 | duplicate-interfaced-declaration         |    229 |
-| reference-statement-missing              |    136 |
+| reference-statement-missing              |    169 |
 | duplicate-loop-index                     |     72 |
 | unqualified-group-reference              |     30 |
 | redeclaration-not-specialization         |     13 |
+| reference-statement-incomplete           |      7 |
 | informal-proposition-malformed-signature |      7 |
 | informal-proposition-missing-annotation  |      6 |
 | annotation-unkeyed-remark                |      4 |
@@ -215,7 +216,38 @@ Each reported site breaks the rule:
   declaration outside the schema's interface closure. A name the closure
   holds binds there first; a name outside it binds to the first declaration
   of the referencing document's domain in document-URI order, so the sites
-  are the same on every file system.
+  are the same on every file system. The closure is that of ISO 10303-11:2004
+  clause 11 (`reported_iff`, `lean/ExpressSuite/Interfaces.lean`): a USE
+  with no list interfaces only entities and types (11.1), and calls of
+  functions and procedures are checked like any other reference. Since issue
+  98, 40 sites more (33 `reference-statement-missing`, 7
+  `reference-statement-incomplete`), all function calls, each checked:
+  - 16 whose schema the interface clauses never make visible:
+    `modules/catalog_data_information_and_shape_representation/mim.exp` 67
+    and 74 (`allowed_translations`, its schema interfaced only by `USE FROM
+    Catalog_data_information_mim;`) and 97, 108, 129, 140, 155
+    (`type_check_function`, no interface of `support_resource_schema`);
+    `modules/part_template_2d_shape/arm.exp` 112 (`bag_to_set` of
+    `Support_resource_arm`); `modules/physical_layout_template/arm.exp` 44
+    (`types_of_product` of `Product_categorization_arm`);
+    `modules/schematic_element/mim.exp` 30, 41, 52, 63, 173
+    (`using_representations`, `representation_schema` used with a list that
+    does not name it); `resources/automotive_design/automotive_design.exp`
+    2388 and 2389 (`aspect_ratio`, `presentation_organization_schema` used
+    with a list of 21 that does not name it).
+  - 24 where the function is listed in a REFERENCE whose schema is written
+    in another case than its declaration, which does not bind in a short form
+    (`reference-name-case` reports the schema name):
+    `resources/explicit_constraint_schema/explicit_constraint_schema.exp` 84,
+    87, 103 (`used_variables`, `ISO13584_generic_expressions_schema`);
+    `resources/shape_data_quality_criteria_schema/shape_data_quality_criteria_schema.exp`
+    94, 102, 477, 484, 1079, 1086, 1984, 1995, 2071, 2082, 2170, 2181, 2190,
+    2305 and
+    `resources/shape_data_quality_inspection_result_schema/shape_data_quality_inspection_result_schema.exp`
+    180, 353, 393, 401, 410, 419, 428 (`bag_to_set`,
+    `SUPPORT_RESOURCE_SCHEMA`). Entity references in the same position were
+    already reported, e.g. `resources/mesh_function_schema/mesh_function_schema.exp`
+    26, 40, 52.
 - Domains (`src/language/express-p11-domains.ts`): a name resolves only among
   the documents of the referencing document's domain. In this workspace the
   arm.exp files are one domain and every other loaded file (mim.exp, the

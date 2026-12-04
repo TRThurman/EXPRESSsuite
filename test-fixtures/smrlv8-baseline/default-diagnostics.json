@@ -1,8 +1,8 @@
 {
   "documents": 1287,
-  "diagnostics": 6936,
+  "diagnostics": 6976,
   "bySeverity": {
-    "error": 4146,
+    "error": 4186,
     "information": 704,
     "warning": 2086
   },
@@ -20,7 +20,8 @@
     "parsing-error": 2,
     "redeclaration-not-specialization": 13,
     "reference-name-case": 345,
-    "reference-statement-missing": 136,
+    "reference-statement-incomplete": 7,
+    "reference-statement-missing": 169,
     "unqualified-group-reference": 30
   },
   "parseErrors": {
@@ -3439,6 +3440,17 @@
         906
       ]
     },
+    "modules/catalog_data_information_and_shape_representation/mim.exp": {
+      "reference-statement-missing": [
+        67,
+        74,
+        97,
+        108,
+        129,
+        140,
+        155
+      ]
+    },
     "modules/cfd_conditions/arm.exp": {
       "linking-error": [
         107,
@@ -5545,6 +5557,9 @@
       "reference-name-case": [
         283
       ],
+      "reference-statement-missing": [
+        112
+      ],
       "unqualified-group-reference": [
         292
       ]
@@ -5753,6 +5768,9 @@
       "reference-name-case": [
         17,
         52
+      ],
+      "reference-statement-missing": [
+        44
       ]
     },
     "modules/physical_layout_template/mim.exp": {
@@ -6418,6 +6436,15 @@
     "modules/schematic_element/arm.exp": {
       "linking-error": [
         37
+      ]
+    },
+    "modules/schematic_element/mim.exp": {
+      "reference-statement-incomplete": [
+        30,
+        41,
+        52,
+        63,
+        173
       ]
     },
     "modules/scheme/arm.exp": {
@@ -8555,6 +8582,10 @@
         95,
         784
       ],
+      "reference-statement-incomplete": [
+        2388,
+        2389
+      ],
       "reference-statement-missing": [
         2600,
         2962,
@@ -8615,6 +8646,11 @@
       "reference-name-case": [
         31,
         34
+      ],
+      "reference-statement-missing": [
+        84,
+        87,
+        103
       ]
     },
     "resources/external_reference_schema/external_reference_schema.exp": {
@@ -9010,6 +9046,22 @@
         64,
         2257,
         2258
+      ],
+      "reference-statement-missing": [
+        94,
+        102,
+        477,
+        484,
+        1079,
+        1086,
+        1984,
+        1995,
+        2071,
+        2082,
+        2170,
+        2181,
+        2190,
+        2305
       ]
     },
     "resources/shape_data_quality_inspection_result_schema/shape_data_quality_inspection_result_schema.exp": {
@@ -9043,6 +9095,15 @@
         74,
         76,
         79
+      ],
+      "reference-statement-missing": [
+        180,
+        353,
+        393,
+        401,
+        410,
+        419,
+        428
       ]
     },
     "resources/shape_dimension_schema/shape_dimension_schema.exp": {
