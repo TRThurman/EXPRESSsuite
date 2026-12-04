@@ -61,7 +61,6 @@
     "concurrently": "^10.0.7",
     "esbuild": "^0.28.2",
     "eslint": "^10.16.0",
-    "happy-dom": "^21.0.4",
     "jsdom": "^31.0.1",
     "langium": "^4.4.2",
     "langium-cli": "^4.4.1",
