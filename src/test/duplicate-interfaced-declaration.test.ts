@@ -275,7 +275,7 @@ describe("duplicate-interfaced-declaration", () => {
     expect(errors.every((e) => String(e.message).includes("is declared more than once in S"))).toBe(true);
   });
 
-  test("long form: identical repeats are a warning, differing ones an error (WG11 N239)", async () => {
+  test("long form: repeats of one kind are redundant whatever their text, two kinds an error (ruling 2026-12-03)", async () => {
     const identical = await check(`
       SCHEMA x_lf;
       ENTITY a;
@@ -286,8 +286,12 @@ describe("duplicate-interfaced-declaration", () => {
     `);
     expect(identical.errors).toHaveLength(0);
     expect(identical.warnings).toHaveLength(2);
-    expect(identical.warnings[0].message).toContain("identical text");
+    expect(identical.warnings.every((w) => w.code === "redundant-declaration")).toBe(true);
+    expect(identical.warnings[0].message).toBe(
+      "ENTITY 'a' is declared more than once in x_lf; a declaration whose name repeats another declaration of the same kind is redundant."
+    );
 
+    // Different text, same kind: redundant too (the text is not compared).
     const differing = await check(`
       SCHEMA y_lf;
       ENTITY a;
@@ -295,11 +299,56 @@ describe("duplicate-interfaced-declaration", () => {
       END_ENTITY;
       ENTITY A;
       END_ENTITY;
+      FUNCTION f(x : INTEGER) : INTEGER;
+        RETURN (x);
+      END_FUNCTION;
+      FUNCTION F(y : REAL) : REAL;
+        RETURN (y + 1.0);
+      END_FUNCTION;
       END_SCHEMA;
     `);
-    expect(differing.errors).toHaveLength(2);
-    expect(differing.warnings).toHaveLength(0);
-    expect(differing.errors[0].message).toContain("different definitions");
+    expect(differing.errors).toHaveLength(0);
+    expect(differing.warnings.map((w) => (w.data as { identifier: string }).identifier)).toEqual(["a", "a", "f", "f"]);
+
+    const twoKinds = await check(`
+      SCHEMA z_lf;
+      ENTITY a;
+      END_ENTITY;
+      TYPE A = INTEGER;
+      END_TYPE;
+      END_SCHEMA;
+    `);
+    expect(twoKinds.warnings).toHaveLength(0);
+    expect(twoKinds.errors).toHaveLength(2);
+    expect(twoKinds.errors[0].message).toBe("Identifier 'a' (ENTITY, TYPE) is declared more than once in z_lf (ISO 10303-11:2004 10.1 b).");
+
+    // A third declaration of another kind makes the two entities errors too.
+    const mixed = await check(`
+      SCHEMA w_lf;
+      ENTITY a;
+      END_ENTITY;
+      ENTITY A;
+      END_ENTITY;
+      TYPE a = INTEGER;
+      END_TYPE;
+      END_SCHEMA;
+    `);
+    expect(mixed.warnings).toHaveLength(0);
+    expect(mixed.errors).toHaveLength(3);
+  });
+
+  test("short form: a repeat of one kind stays an error (10.1 b), never redundant", async () => {
+    const short = await check(`
+      SCHEMA s;
+      TYPE t = INTEGER;
+      END_TYPE;
+      TYPE T = INTEGER;
+      END_TYPE;
+      END_SCHEMA;
+    `);
+    expect(short.warnings).toHaveLength(0);
+    expect(short.errors).toHaveLength(2);
+    expect(short.errors.every((e) => e.code === "duplicate-interfaced-declaration")).toBe(true);
   });
 
   test("interface cycles terminate and still propagate", async () => {

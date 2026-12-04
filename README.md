@@ -156,9 +156,13 @@ standard VS Code **Problems** view:
   reached by several routes counts once, and implicit interfaces bring no
   identifier (11.4). In a short form an entity name is case-significant and
   every other kind is compared without regard to case (project rulings); in a
-  long form (`_lf`) every identifier is compared without regard to case and
-  identical repeated definitions are the warning `redundant-declaration`
-  (WG11 N239). The scope relation is proved in
+  long form (`_lf`) every identifier is compared without regard to case
+  (WG11 N239), and a name declared more than once by declarations of one kind
+  is the warning `redundant-declaration`, whatever their text (project ruling,
+  2026-12-03: a declaration is redundant if its name duplicates at least one
+  other declaration name of the same kind); declarations of two kinds under
+  one name stay the error. The scope relation, and which of the two is
+  reported at each declaration, are proved in
   `lean/ExpressSuite/Interfaces.lean`.
 - **References outside the interfaces** — a reference to a declaration of
   another schema is an error unless the schema's interface specifications make

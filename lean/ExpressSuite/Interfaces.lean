@@ -41,6 +41,11 @@
                          (reference-statement-missing), reports a reference to
                          a declaration of another schema exactly when no item
                          visible in the schema is that declaration
+    findingAt_redundant_iff, findingAt_duplicate_iff, findingAt_none_iff
+                         what checkDuplicateInterfacedDeclarations reports at a
+                         declaration: redundant-declaration exactly when, in a
+                         long form, another declaration of its kind shares its
+                         name and none of another kind does (ruling 2026-12-03)
 
   Keys: in a short form an entity name is case-significant and every other
   kind is compared without regard to case (rulings 2026-10-29/30); in a long
@@ -710,6 +715,152 @@ theorem reported_iff {ws : Workspace} {E : Table}
     | false => rfl
     | true => exact absurd (visible_of_accepted hE hs hd' hk hacc) hnvis
 
+/-! ## redundant-declaration: a name repeated by a declaration of the same kind
+
+Project ruling 2026-12-03: a declaration is redundant if its name duplicates at
+least one other declaration name of the same kind. `checkDuplicateInterfacedDeclarations`
+reports every clash key (`clash_iff`) once per declaration under it. In a long
+form (WG11 N239) the key is the warning `redundant-declaration` when its
+declarations are all of one kind (`ScopeClash.redundant`), otherwise the error
+`duplicate-interfaced-declaration`; in a short form every clash is the error
+(10.1 b). In a key that holds two kinds, a declaration that repeats one of its
+own kind also meets one of another kind, and the error is what is reported. -/
+
+/-- The ruling, for a visible item `i`: another declaration of its kind under its key. -/
+def RedundantDecl (ws : Workspace) (lf : Bool) (s : String) (i : Item) : Prop :=
+  ∃ j, Visible ws s j ∧ key lf j = key lf i ∧ j.decl.id ≠ i.decl.id ∧ j.decl.kind = i.decl.kind
+
+/-- 10.1 b across kinds: a declaration of another kind under the same key. -/
+def ConflictingDecl (ws : Workspace) (lf : Bool) (s : String) (i : Item) : Prop :=
+  ∃ j, Visible ws s j ∧ key lf j = key lf i ∧ j.decl.kind ≠ i.decl.kind
+
+/-- `ScopeClash.redundant`: a long form, and the declarations under `k` all of one kind. -/
+def redundantKey (ws : Workspace) (E : Table) (lf : Bool) (s k : String) : Bool :=
+  lf && (visibleIn ws E s).all (fun i => key lf i != k ||
+    (visibleIn ws E s).all (fun j => key lf j != k || i.decl.kind == j.decl.kind))
+
+inductive Finding
+  | redundant   -- redundant-declaration, warning
+  | duplicate   -- duplicate-interfaced-declaration, error
+deriving DecidableEq, Repr
+
+/-- What the check reports at a visible item: nothing unless its key clashes. -/
+def findingAt (ws : Workspace) (E : Table) (lf : Bool) (s : String) (i : Item) : Option Finding :=
+  if key lf i ∈ clashesIn ws E lf s then
+    some (if redundantKey ws E lf s (key lf i) then .redundant else .duplicate)
+  else none
+
+theorem redundantKey_iff {ws : Workspace} {E : Table}
+    (hE : ∀ t j, j ∈ E t ↔ Export ws t j) {lf : Bool} {s k : String} :
+    redundantKey ws E lf s k = true ↔
+      lf = true ∧ ∀ i j, Visible ws s i → Visible ws s j → key lf i = k → key lf j = k →
+        i.decl.kind = j.decl.kind := by
+  unfold redundantKey
+  simp only [Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, bne_iff_ne, ne_eq, beq_iff_eq]
+  constructor
+  · rintro ⟨hlf, h⟩
+    refine ⟨hlf, fun i j hi hj hki hkj => ?_⟩
+    rcases h i ((mem_visibleIn_iff hE).mpr hi) with h1 | h1
+    · exact absurd hki h1
+    · rcases h1 j ((mem_visibleIn_iff hE).mpr hj) with h2 | h2
+      · exact absurd hkj h2
+      · exact h2
+  · rintro ⟨hlf, h⟩
+    refine ⟨hlf, fun i hi => ?_⟩
+    by_cases hki : key lf i = k
+    · refine Or.inr fun j hj => ?_
+      by_cases hkj : key lf j = k
+      · exact Or.inr (h i j ((mem_visibleIn_iff hE).mp hi) ((mem_visibleIn_iff hE).mp hj) hki hkj)
+      · exact Or.inl hkj
+    · exact Or.inl hki
+
+/-- Under a key with no declaration of another kind than `i`'s, every declaration has `i`'s kind. -/
+theorem kinds_of_not_conflicting {ws : Workspace} {lf : Bool} {s : String} {i : Item}
+    (hnc : ¬ ConflictingDecl ws lf s i) {a b : Item} (ha : Visible ws s a) (hb : Visible ws s b)
+    (hka : key lf a = key lf i) (hkb : key lf b = key lf i) : a.decl.kind = b.decl.kind := by
+  have h1 : a.decl.kind = i.decl.kind := by
+    by_cases h : a.decl.kind = i.decl.kind
+    · exact h
+    · exact absurd ⟨a, ha, hka, h⟩ hnc
+  have h2 : b.decl.kind = i.decl.kind := by
+    by_cases h : b.decl.kind = i.decl.kind
+    · exact h
+    · exact absurd ⟨b, hb, hkb, h⟩ hnc
+  exact h1.trans h2.symm
+
+theorem findingAt_none_iff {ws : Workspace} {E : Table}
+    (hE : ∀ t j, j ∈ E t ↔ Export ws t j) {lf : Bool} {s : String} {i : Item} :
+    findingAt ws E lf s i = none ↔ ¬ Clash ws lf s (key lf i) := by
+  by_cases hc : key lf i ∈ clashesIn ws E lf s
+  · unfold findingAt
+    rw [if_pos hc]
+    exact ⟨fun h => (nomatch h), fun h => absurd ((clash_iff hE).mp hc) h⟩
+  · unfold findingAt
+    rw [if_neg hc]
+    exact ⟨fun _ hcl => hc ((clash_iff hE).mpr hcl), fun _ => rfl⟩
+
+/-- The warning is reported at `i` exactly when the form is long, `i` is redundant by the
+    ruling, and no declaration of another kind shares its name. -/
+theorem findingAt_redundant_iff {ws : Workspace} {E : Table}
+    (hE : ∀ t j, j ∈ E t ↔ Export ws t j) {lf : Bool} {s : String} {i : Item}
+    (hi : Visible ws s i) :
+    findingAt ws E lf s i = some .redundant ↔
+      lf = true ∧ RedundantDecl ws lf s i ∧ ¬ ConflictingDecl ws lf s i := by
+  constructor
+  · intro h
+    by_cases hc : key lf i ∈ clashesIn ws E lf s
+    · by_cases hr : redundantKey ws E lf s (key lf i) = true
+      · obtain ⟨hlf, hall⟩ := (redundantKey_iff hE).mp hr
+        obtain ⟨a, b, ha, hb, hka, hkb, hab⟩ := (clash_iff hE).mp hc
+        refine ⟨hlf, ?_, ?_⟩
+        · by_cases hai : a.decl.id = i.decl.id
+          · exact ⟨b, hb, hkb, fun hbi => hab (hai.trans hbi.symm), hall b i hb hi hkb rfl⟩
+          · exact ⟨a, ha, hka, hai, hall a i ha hi hka rfl⟩
+        · rintro ⟨j, hj, hkj, hne⟩
+          exact hne (hall j i hj hi hkj rfl)
+      · simp only [findingAt, if_pos hc, if_neg hr] at h
+        cases h
+    · simp only [findingAt, if_neg hc] at h
+      cases h
+  · rintro ⟨hlf, ⟨j, hj, hkj, hji, -⟩, hnc⟩
+    have hc : key lf i ∈ clashesIn ws E lf s :=
+      (clash_iff hE).mpr ⟨i, j, hi, hj, rfl, hkj, fun h => hji h.symm⟩
+    have hr : redundantKey ws E lf s (key lf i) = true :=
+      (redundantKey_iff hE).mpr ⟨hlf, fun a b ha hb hka hkb => kinds_of_not_conflicting hnc ha hb hka hkb⟩
+    simp only [findingAt, if_pos hc, hr, if_true]
+
+/-- The error is reported at `i` exactly when, in a long form, a declaration of another kind
+    shares its name, or, in a short form, its name clashes (10.1 b). Assumes that a declaration
+    id names one declaration. -/
+theorem findingAt_duplicate_iff {ws : Workspace} {E : Table}
+    (hE : ∀ t j, j ∈ E t ↔ Export ws t j) {lf : Bool} {s : String} {i : Item}
+    (hi : Visible ws s i)
+    (hid : ∀ a b, Visible ws s a → Visible ws s b → a.decl.id = b.decl.id → a.decl.kind = b.decl.kind) :
+    findingAt ws E lf s i = some .duplicate ↔
+      (lf = true ∧ ConflictingDecl ws lf s i) ∨ (lf = false ∧ Clash ws lf s (key lf i)) := by
+  constructor
+  · intro h
+    by_cases hc : key lf i ∈ clashesIn ws E lf s
+    · by_cases hr : redundantKey ws E lf s (key lf i) = true
+      · simp only [findingAt, if_pos hc, if_pos hr] at h
+        cases h
+      · cases lf with
+        | false => exact Or.inr ⟨rfl, (clash_iff hE).mp hc⟩
+        | true =>
+          refine Or.inl ⟨rfl, Classical.byContradiction fun hnc => hr ?_⟩
+          exact (redundantKey_iff hE).mpr ⟨rfl, fun a b ha hb hka hkb => kinds_of_not_conflicting hnc ha hb hka hkb⟩
+    · simp only [findingAt, if_neg hc] at h
+      cases h
+  · rintro (⟨hlf, j, hj, hkj, hne⟩ | ⟨hlf, hcl⟩)
+    · have hc : key lf i ∈ clashesIn ws E lf s :=
+        (clash_iff hE).mpr ⟨i, j, hi, hj, rfl, hkj, fun h => hne (hid i j hi hj h).symm⟩
+      have hr : ¬ redundantKey ws E lf s (key lf i) = true := fun hr =>
+        hne (((redundantKey_iff hE).mp hr).2 j i hj hi hkj rfl)
+      simp only [findingAt, if_pos hc, if_neg hr]
+    · have hc := (clash_iff hE).mpr hcl
+      have hr : ¬ redundantKey ws E lf s (key lf i) = true := by simp [redundantKey, hlf]
+      simp only [findingAt, if_pos hc, if_neg hr]
+
 /-! ## Build-checked examples -/
 
 def ofList (l : List (String × Schema)) : Workspace :=
@@ -892,6 +1043,31 @@ def reportedOf (s : String) : List Bool :=
 #print axioms export_ignores_reference
 #print axioms mem_visibleIn_iff
 #print axioms clash_iff
+-- redundant-declaration (ruling 2026-12-03): a name repeated by a declaration of the same kind.
+def findingsOf (ws : Workspace) (lf : Bool) (s : String) : List (String × Option Finding) :=
+  (visibleIn ws (table ws) s).map (fun i => (i.name, findingAt ws (table ws) lf s i))
+def wRedundant : Workspace := ofList [
+  ("one_kind_lf", ⟨[E 1 "a", E 2 "A", F 3 "f", F 4 "F", T 5 "t"], []⟩),
+  ("two_kinds_lf", ⟨[E 1 "a", T 2 "A"], []⟩),
+  ("mixed_lf", ⟨[E 1 "a", E 2 "A", T 3 "a"], []⟩),
+  ("short", ⟨[E 1 "e", E 2 "e"], []⟩)]
+-- In a long form, repeats of one kind are redundant whatever their text; a name used once is not reported.
+#guard findingsOf wRedundant true "one_kind_lf" =
+  [("a", some .redundant), ("A", some .redundant), ("f", some .redundant), ("F", some .redundant), ("t", none)]
+-- Two kinds under one name are the error.
+#guard findingsOf wRedundant true "two_kinds_lf" = [("a", some .duplicate), ("A", some .duplicate)]
+-- With a third declaration of another kind, the two entities are errors too.
+#guard findingsOf wRedundant true "mixed_lf" =
+  [("a", some .duplicate), ("A", some .duplicate), ("a", some .duplicate)]
+-- A short form has no redundant-declaration: every clash is the error (10.1 b).
+#guard findingsOf wRedundant false "short" = [("e", some .duplicate), ("e", some .duplicate)]
+-- The same declarations read as a short form: entity case is significant, function case is not.
+#guard findingsOf wRedundant false "one_kind_lf" =
+  [("a", none), ("A", none), ("f", some .duplicate), ("F", some .duplicate), ("t", none)]
+
 #print axioms reported_iff
+#print axioms findingAt_none_iff
+#print axioms findingAt_redundant_iff
+#print axioms findingAt_duplicate_iff
 
 end Interfaces

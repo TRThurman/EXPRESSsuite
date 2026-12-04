@@ -41,8 +41,10 @@ import {
  * Identifier keys (project rulings 2026-10-29 and 2026-10-30): in a short
  * form, an entity name is case-significant and every other kind is compared
  * without regard to case; in a long form (schema name ending `_lf`, WG11
- * N239) every identifier is compared without regard to case, and two
- * declarations with identical text are a redundancy rather than a clash.
+ * N239) every identifier is compared without regard to case, and declarations
+ * that are all of one kind under one identifier are a redundancy rather than a
+ * clash (project ruling 2026-12-03: a declaration is redundant if its name
+ * duplicates at least one other declaration name of the same kind).
  */
 export type ScopeDeclKind = "ENTITY" | "TYPE" | "FUNCTION" | "PROCEDURE" | "RULE" | "SUBTYPE_CONSTRAINT" | "CONSTANT";
 
@@ -80,8 +82,8 @@ export type ScopeClash = {
   /** Every arrival in this schema under the key. */
   arrivals: ScopeArrival[];
   longForm: boolean;
-  /** Long forms only: every declaration has the same text after remark, whitespace and case normalisation. */
-  identical: boolean;
+  /** Long forms only: every declaration is of one kind (`redundantKey` in lean/ExpressSuite/Interfaces.lean). */
+  redundant: boolean;
 };
 
 type ExportEntry = { decl: ScopeDecl; effectiveName: string; chain: string[] };
@@ -323,8 +325,8 @@ export class ExpressP11ScopeIndex {
         declarations.push(arrival.decl);
       }
       if (declarations.length < 2) continue;
-      const identical = longForm && allEqual(declarations.map((decl) => normalisedText(decl.node)));
-      clashes.push({ identifier: arrivals[0].effectiveName, key, declarations, arrivals, longForm, identical });
+      const redundant = longForm && allEqual(declarations.map((decl) => decl.kind));
+      clashes.push({ identifier: arrivals[0].effectiveName, key, declarations, arrivals, longForm, redundant });
     }
     clashes.sort((left, right) => left.key.localeCompare(right.key));
     this.clashCache.set(schema, clashes);
@@ -440,16 +442,6 @@ function resolveIn(pool: ExportEntry[], written: string): ExportEntry[] {
 function scopeKey(arrival: ScopeArrival, longForm: boolean): string {
   if (longForm) return arrival.effectiveName.toLowerCase();
   return arrival.decl.kind === "ENTITY" ? arrival.effectiveName : arrival.effectiveName.toLowerCase();
-}
-
-function normalisedText(node: AstNode): string {
-  const text = node.$cstNode?.text ?? "";
-  return text
-    .replace(/\(\*[\s\S]*?\*\)/g, " ")
-    .replace(/--[^\n]*/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase();
 }
 
 function allEqual(values: string[]): boolean {

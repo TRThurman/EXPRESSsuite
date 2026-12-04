@@ -480,8 +480,11 @@ export class ExpressP11Validator {
    * declarations, local or interfaced, of any kind (Table 9); one declaration
    * reached by several routes counts once (10.1 b, second sentence). Anchored at
    * the local declaration, or at the interface item or specification that
-   * brought the declaration in, once per declaration. In a long form (WG11 N239) identical repeated
-   * definitions are a warning. The scope relation is decided by
+   * brought the declaration in, once per declaration. In a long form (WG11 N239) a clash whose
+   * declarations are all of one kind is the warning `redundant-declaration` (project ruling
+   * 2026-12-03: a declaration is redundant if its name duplicates at least one other declaration
+   * name of the same kind); `findingAt_redundant_iff` and `findingAt_duplicate_iff` state what is
+   * reported at each declaration. The scope relation is decided by
    * `lean/ExpressSuite/Interfaces.lean` (`clash_iff`). Never throws: a failure
    * to compute a scope reports nothing for that schema.
    */
@@ -498,10 +501,8 @@ export class ExpressP11Validator {
       const schemas = [...new Set(clash.declarations.map((decl) => decl.schema))];
       const what = kinds.length === 1 ? `${kinds[0]} '${clash.identifier}'` : `Identifier '${clash.identifier}' (${kinds.join(", ")})`;
       let message: string;
-      if (clash.identical) {
-        message = `${what} is declared more than once in ${schemas[0]} with identical text; a tool may treat repeated identical definitions as one (WG11 N239).`;
-      } else if (clash.longForm) {
-        message = `${what} is declared more than once in ${schemas[0]} with different definitions (ISO 10303-11:2004 10.1 b).`;
+      if (clash.redundant) {
+        message = `${what} is declared more than once in ${schemas[0]}; a declaration whose name repeats another declaration of the same kind is redundant.`;
       } else if (schemas.length === 1) {
         message = `${what} is declared more than once in ${schemas[0]} (ISO 10303-11:2004 10.1 b).`;
       } else {
@@ -513,8 +514,8 @@ export class ExpressP11Validator {
         return range ? [{ location: { uri: decl.uri, range }, message: `${decl.kind} '${decl.name}' is declared in ${decl.schema}.` }] : [];
       });
       const data: DuplicateDeclarationData = { identifier: clash.identifier, schemas };
-      const severity = clash.identical ? "warning" : "error";
-      const code = clash.identical ? ExpressP11Issues.RedundantDeclaration : ExpressP11Issues.DuplicateInterfacedDeclaration;
+      const severity = clash.redundant ? "warning" : "error";
+      const code = clash.redundant ? ExpressP11Issues.RedundantDeclaration : ExpressP11Issues.DuplicateInterfacedDeclaration;
       // One diagnostic per declaration, at its first arrival in this schema (a
       // local declaration, or the first interface line that brings it in); a
       // declaration re-exported along several chains is not reported again.
