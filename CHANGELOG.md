@@ -52,8 +52,9 @@
   findings as `redundant-declaration` warnings. Proved in Lean
   (`redundantAt_iff`, `key_ne_of_kind_ne`,
   `lean/ExpressSuite/Interfaces.lean`). SMRL v8: the 229 errors
-  `duplicate-interfaced-declaration` (204 entity, 25 type names, each repeated
-  within one kind) are now 229 warnings `redundant-declaration` at the same
+  `duplicate-interfaced-declaration` in 13 files (204 on entities, 25 on
+  types; 105 distinct names, 96 entity and 9 type names, each declared in
+  two modules) are now 229 warnings `redundant-declaration` at the same
   places; the long forms repeat no name.
 - **`annotation-first-sentence-attribute-link` checks the descriptions of
   entities only** (issue 155). The first sentence of an entity's description
