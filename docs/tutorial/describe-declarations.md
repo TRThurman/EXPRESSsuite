@@ -115,7 +115,7 @@ lists four warnings from the description check, each with a code starting
 |---|---|---|
 | the `plate` block after `END_SCHEMA;` | `annotation-link-undeclared` | `demo_widgets.coating_rule` is not declared in its schema |
 | the remark that begins `Check the wording` | `annotation-unkeyed-remark` | a remark after `END_SCHEMA;` is published as documentation; keep working notes inside the schema as `--` lines |
-| the `rail` block | `annotation-first-sentence-attribute-link` | the first sentence links an attribute; it should describe the declaration alone |
+| the `rail` block | `annotation-first-sentence-attribute-link` | the first sentence is not compliant with ISO 10303-2 because it includes a link to an attribute; it should describe the declaration alone |
 | the `limit_gauge` block, which sits between two declarations | `annotation-inside-schema` | a description block belongs after `END_SCHEMA;` |
 
 The `widget` block is clean and draws nothing.
@@ -139,7 +139,7 @@ are information:
 | `annotation-duplicate-key` | an earlier block in the same schema has the same key; notes, examples and other `.__` blocks may repeat |
 | `annotation-unkeyed-remark` | a plain remark after `END_SCHEMA;` |
 | `annotation-non-ascii` | a character outside ASCII in the text |
-| `annotation-first-sentence-attribute-link` | the first sentence of a declaration's description links an attribute of an entity, its own or any other |
+| `annotation-first-sentence-attribute-link` | the first sentence of an entity's description links an attribute: one the entity declares, one it inherits from a supertype at any depth, or one of another entity; the descriptions of types, functions, constants and other declarations are not checked |
 | `annotation-optional-sentence` | the description of an OPTIONAL attribute does not end with a sentence that says the value need not be specified: the sentence above, or the same statement in other words (`need not be supplied`, `provided`, `given`, `present`, `populated`, `does not need to be specified`) |
 | `annotation-bare-subtype` | the description of an entity only says "A **x** is a type of <<express:...>>." |
 | `annotation-inside-schema` | a keyed block between `SCHEMA` and `END_SCHEMA;` |
@@ -345,7 +345,7 @@ Rules for the text of a description:
 | No space in the link target | `annotation-link-space` |
 | A block does not link to its own subject | `annotation-self-link` |
 | ASCII only | `annotation-non-ascii` |
-| The first sentence of a declaration's description links no attribute of any entity | `annotation-first-sentence-attribute-link` |
+| The first sentence of an entity's description links no attribute, of that entity or any other (ISO 10303-2) | `annotation-first-sentence-attribute-link` |
 | An OPTIONAL attribute's description ends with the standard sentence | `annotation-optional-sentence` |
 | An entity's description says more than that it is a subtype | `annotation-bare-subtype` |
 | One block per key, except notes, examples and other `.__` blocks; every key has a declaration | `annotation-duplicate-key`, `annotation-orphan-key` |

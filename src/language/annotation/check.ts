@@ -34,6 +34,9 @@ export enum AnnotationIssues {
 
 export const OPTIONAL_SENTENCE = "The value of this attribute need not be specified.";
 
+export const FIRST_SENTENCE_ATTRIBUTE_LINK_MESSAGE =
+  "The first sentence is not compliant with ISO 10303-2 because it includes a link to an attribute; it should describe the declaration alone.";
+
 /**
  * The last sentence of the body says that the value need not be given: the standard sentence, or
  * another that ends "need not be specified | supplied | provided | given | present | populated"
@@ -116,13 +119,14 @@ export function checkBlock(
   }
 
   if (target) {
-    if (target.key.split(".").length === 2) {
+    // Entities only (issue 155): the attribute may be the entity's own, inherited from a supertype
+    // at any depth, or another entity's. The descriptions of types, functions, constants and other
+    // declarations are not checked.
+    if (target.kind === "entity") {
       const sentence = body.slice(0, firstSentenceEnd(body));
       for (const link of findExpressLinks(sentence)) {
         if (resolver.check(link.target) === "declared" && resolver.isAttributeTarget(link.target)) {
-          findings.push(
-            finding(AnnotationIssues.FirstSentenceAttributeLink, link.start, link.end, "The first sentence links an attribute; it should describe the declaration alone.")
-          );
+          findings.push(finding(AnnotationIssues.FirstSentenceAttributeLink, link.start, link.end, FIRST_SENTENCE_ATTRIBUTE_LINK_MESSAGE));
         }
       }
     }
