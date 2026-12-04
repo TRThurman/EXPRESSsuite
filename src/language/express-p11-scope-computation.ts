@@ -12,6 +12,7 @@ import {
   FunctionDefinition,
   ProcedureDefinition,
   Query_expression,
+  Alias_stmt,
   Repeat_stmt,
   Rule_decl,
   SchemaDefinition,
@@ -95,6 +96,7 @@ export class ExpressP11ScopeComputation extends DefaultScopeComputation {
     }
 
     //parameters or local variables are visible to the subtree of the function, procedure, or statement they belong to
+    //(an ALIAS variable to its alias statement, ISO 10303-11:2004 10.3 and 13.2)
     if (isParameter_id(node) || isVariable_id(node) || isConstant_body(node)) {
       const scopingContainer = getFirstContainerOfType(node, [
         FunctionDefinition.$type,
@@ -102,6 +104,7 @@ export class ExpressP11ScopeComputation extends DefaultScopeComputation {
         Repeat_stmt.$type,
         Query_expression.$type,
         Rule_decl.$type,
+        Alias_stmt.$type,
       ]);
       if (!scopingContainer) return;
       this.addToLocalScope(node, scopingContainer, document, scopes);
