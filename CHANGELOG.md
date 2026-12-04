@@ -45,17 +45,24 @@
   an identifier to be declared or explicitly interfaced once only in a scope,
   is read per kind. A declaration is redundant if its name duplicates at
   least one other declaration name of the same kind, in a short form as in a
-  long form and whatever the text of the declarations: the warning
-  `redundant-declaration`, which before applied only to identical text in a
-  long form. The error `duplicate-interfaced-declaration` is retired, and the
-  command **Detect Duplicate Declarations in Schema Closure** lists its
-  findings as `redundant-declaration` warnings. Proved in Lean
-  (`redundantAt_iff`, `key_ne_of_kind_ne`,
-  `lean/ExpressSuite/Interfaces.lean`). SMRL v8: the 229 errors
-  `duplicate-interfaced-declaration` in 13 files (204 on entities, 25 on
-  types; 105 distinct names, 96 entity and 9 type names, each declared in
-  two modules) are now 229 warnings `redundant-declaration` at the same
-  places; the long forms repeat no name.
+  long form and whatever the text of the declarations: the error
+  `redundant-declaration`, which before was a warning for identical text in
+  a long form. The code `duplicate-interfaced-declaration` is retired, and
+  the command **Detect Duplicate Declarations in Schema Closure** lists its
+  findings as `redundant-declaration` errors. Three further changes: names
+  are compared without regard to case in a short form too, entity names
+  included (ISO 10303-11:2004 7.1.2), so an entity `Mesh` and an entity `mesh`
+  in one scope are now reported; two entity data types, or two defined data
+  types, of one name that are both implicitly interfaced (11.4) are
+  reported at the schema name; implicitly interfaced functions, procedures,
+  constants, rules and subtype constraints are not compared, and an
+  implicitly interfaced declaration does not contend with a local or an
+  interfaced one. Proved in Lean (`redundantAt_iff`, `key_ne_of_kind_ne`,
+  `clashAmong_iff`, `lean/ExpressSuite/Interfaces.lean`). SMRL v8: the 229
+  errors `duplicate-interfaced-declaration` in 13 files (204 on entities, 25
+  on types; 105 distinct names, 96 entity and 9 type names, each declared in
+  two modules) are now 229 errors `redundant-declaration` at the same
+  places, and the new rules add none; the long forms repeat no name.
 - **`annotation-first-sentence-attribute-link` checks the descriptions of
   entities only** (issue 155). The first sentence of an entity's description
   is reported when it links an attribute: one the entity declares, one it

@@ -30,8 +30,12 @@ validation diagnostics:
   is a kind and a name (`key`, `key_ne_of_kind_ne`, `Clash`, `clash_iff`), and
   a declaration is redundant if its name duplicates at least one other
   declaration name of the same kind, in a short form as in a long form
-  (`RedundantDecl`). The check reports the warning exactly at the redundant
+  (`RedundantDecl`). The check reports the error exactly at the redundant
   declarations: `redundantAt` (Interfaces.lean), theorem `redundantAt_iff`.
+  Names are compared without regard to case (the model's `longForm = true`).
+  Implicitly interfaced entity and defined data types (11.4) are grouped
+  among themselves: `clashesAmong`, theorems `clashAmong_iff` and
+  `clashAmong_named`.
 - `index-on-non-aggregate` — ISO 10303-11:2004 12.6.1: the operand of an index
   qualifier shall be an aggregate value. Predicate: `notIndexable` (IndexOperand.lean):
   no value of the type can be indexed by any of the three indexing operators

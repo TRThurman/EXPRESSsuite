@@ -54,9 +54,9 @@ describe("schema closure duplicate declarations", () => {
     expect(result.conflicts).toHaveLength(0);
   });
 
-  test("keeps entity names case-significant in a short form", async () => {
+  test("compares entity names without regard to case", async () => {
     const result = await analyze(useAndReference.replace("SCHEMA source_c;\n      ENTITY datum;", "SCHEMA source_c;\n      ENTITY Datum;"), "intermediate");
-    expect(result.conflicts).toHaveLength(0);
+    expect(result.conflicts).toHaveLength(1);
   });
 
   test("handles interface cycles and excludes schemas outside the scope", async () => {

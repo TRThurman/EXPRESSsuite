@@ -19,7 +19,7 @@ The corpus folder loaded as one workspace with the extension's default
 settings: `useOptimizedConfiguration` on, so files whose name contains `lf`
 or `concatenated` and the `business_object_models` folder are not loaded.
 1,287 of the 1,410 files load; 6,976 diagnostics
-(3,957 error, 704 information, 2,315 warning) in
+(4,186 error, 704 information, 2,086 warning) in
 416 files. `files` maps file to code to the 1-based start
 line of every diagnostic. `parseErrors` lists the files with lexer or parser
 errors: only `modules/solid_with_local_modification/Revisedent.exp`, a
@@ -88,7 +88,7 @@ Five sites follow from that reading:
 
 ## default-duplicate-declarations.json
 
-Every `redundant-declaration` site of that workspace (warnings; each was the
+Every `redundant-declaration` site of that workspace (errors; each was the
 error `duplicate-interfaced-declaration` up to 0.8.0, all of one kind) with its
 identifier, the schemas that declare it, the message and the number of
 related locations: 229 sites, 105 distinct identifiers,

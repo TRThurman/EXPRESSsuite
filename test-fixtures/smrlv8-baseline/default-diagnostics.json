@@ -2,9 +2,9 @@
   "documents": 1287,
   "diagnostics": 6976,
   "bySeverity": {
-    "error": 3957,
+    "error": 4186,
     "information": 704,
-    "warning": 2315
+    "warning": 2086
   },
   "byCode": {
     "(none)": 1737,

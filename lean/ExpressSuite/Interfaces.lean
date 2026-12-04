@@ -463,7 +463,10 @@ theorem mem_visibleIn_iff {ws : Workspace} {E : Table}
 
 def lower (s : String) : String := s.map Char.toLower
 
-/-- Name within one kind: long forms fold case for every kind (N239); short forms keep entity case (ruling). -/
+/-- Name within one kind. With `longForm = true` every name is compared without regard to case
+    (ISO 10303-11:2004 7.1.2); the implementation uses this for every schema, short form and long
+    form (ruling 2026-12-03). `longForm = false` is the rule of 0.8.0 for a short form, which kept
+    the case of entity names; it is no longer used and stays in the model for comparison. -/
 def nameKey (longForm : Bool) (i : Item) : String :=
   if longForm then lower i.name
   else if i.decl.kind = .entity then i.name else lower i.name
@@ -503,6 +506,50 @@ theorem clash_iff {ws : Workspace} {E : Table}
     have hi' := (mem_visibleIn_iff hE).mpr hi
     have hj' := (mem_visibleIn_iff hE).mpr hj
     exact ⟨⟨i, hi', hki⟩, i, hi', hki, j, hj', hkj, hij⟩
+
+/-! ## Implicitly interfaced named data types (11.4)
+
+  A declaration that is implicitly interfaced is named on no line of the schema.
+  `ExpressP11ScopeIndex.implicitNamedTypes` takes, from the implicitly interfaced
+  declarations of a schema (`specIter` of SelectExtension.lean), the entity data
+  types and the defined data types, and `clashesIn` of the implementation groups
+  them among themselves only: they do not contend with a visible declaration, and
+  implicitly interfaced functions, procedures, constants, rules and subtype
+  constraints are left out (ruling 2026-12-03). `clashesAmong` is that grouping
+  over a pool of items; `clashAmong_iff` proves it finds exactly the keys under
+  which the pool holds two different declarations, and `clashAmong_named` that
+  only entities and defined types are found. -/
+
+def ClashAmong (pool : List Item) (longForm : Bool) (k : Kind × String) : Prop :=
+  ∃ i j, i ∈ pool ∧ j ∈ pool ∧ key longForm i = k ∧ key longForm j = k ∧ i.decl.id ≠ j.decl.id
+
+def clashesAmong (pool : List Item) (longForm : Bool) : List (Kind × String) :=
+  (pool.map (key longForm)).filter (fun k =>
+    pool.any (fun i => key longForm i == k && pool.any (fun j => key longForm j == k && i.decl.id != j.decl.id)))
+
+theorem clashAmong_iff {pool : List Item} {longForm : Bool} {k : Kind × String} :
+    k ∈ clashesAmong pool longForm ↔ ClashAmong pool longForm k := by
+  unfold clashesAmong ClashAmong
+  simp only [List.mem_filter, List.mem_map, List.any_eq_true, Bool.and_eq_true, beq_iff_eq, bne_iff_ne]
+  constructor
+  · rintro ⟨-, i, hi, hki, j, hj, hkj, hij⟩
+    exact ⟨i, j, hi, hj, hki, hkj, hij⟩
+  · rintro ⟨i, j, hi, hj, hki, hkj, hij⟩
+    exact ⟨⟨i, hi, hki⟩, i, hi, hki, j, hj, hkj, hij⟩
+
+/-- The named data types of a pool: `implicitNamedTypes` keeps these and drops the rest. -/
+def namedOf (pool : List Item) : List Item := pool.filter (fun i => i.decl.kind.namedType)
+
+/-- Among implicitly interfaced declarations only entities and defined types are ever reported. -/
+theorem clashAmong_named {pool : List Item} {longForm : Bool} {k : Kind × String}
+    (h : k ∈ clashesAmong (namedOf pool) longForm) : k.1.namedType = true := by
+  obtain ⟨i, _, hi, _, hki, _, _⟩ := clashAmong_iff.mp h
+  have hn : i.decl.kind.namedType = true := (List.mem_filter.mp hi).2
+  rw [← hki]
+  exact hn
+
+#print axioms clashAmong_iff
+#print axioms clashAmong_named
 
 /-! ## reference-statement-missing: a reference the schema's interfaces do not bring in
 
@@ -841,6 +888,9 @@ def wCase : Workspace := ofList [
 -- The type foo of A and the entity foo of C are of two kinds and do not clash (ruling 2026-12-03).
 #guard clashes wCase false "C" = ["cell"]
 #guard clashes wCase false "F" = []
+-- Without regard to case (the rule in force, ruling 2026-12-03): Mesh and mesh are one entity name.
+#guard clashes wCase true "C" = ["mesh", "cell"]
+#guard clashes wCase true "F" = []
 
 -- Long form keys fold case for every kind (N239).
 def wLong : Workspace := ofList [("x_lf", ⟨[E 1 "a", E 2 "A"], []⟩)]
@@ -976,5 +1026,12 @@ def wRedundant : Workspace := ofList [
 #print axioms reported_iff
 #print axioms key_ne_of_kind_ne
 #print axioms redundantAt_iff
+
+-- Implicitly interfaced declarations: two types bar and two supertypes bar are reported, two
+-- functions, two constants and two rules of one name are not; Bar and bar are one name.
+def implicitPool : List Item :=
+  [⟨T 1 "bar", "bar"⟩, ⟨T 2 "bar", "bar"⟩, ⟨E 3 "sup", "sup"⟩, ⟨E 4 "Sup", "Sup"⟩, ⟨E 5 "bar", "bar"⟩,
+   ⟨F 6 "f", "f"⟩, ⟨F 7 "f", "f"⟩, ⟨C 8 "c", "c"⟩, ⟨C 9 "c", "c"⟩, ⟨R 10 "r", "r"⟩, ⟨R 11 "r", "r"⟩]
+#guard (clashesAmong (namedOf implicitPool) true).eraseDups = [(.type, "bar"), (.entity, "sup")]
 
 end Interfaces

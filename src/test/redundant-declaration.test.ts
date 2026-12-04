@@ -17,10 +17,10 @@ async function check(source: string) {
   const services = createExpressP11Services(EmptyFileSystem).ExpressP11;
   const { diagnostics, document } = await validationHelper(services)(source);
   expect(document.parseResult.parserErrors, "fixture must parse").toHaveLength(0);
-  // The error code of 0.8.0 and before is retired: no declaration clashes, it is redundant at most.
+  // The code of 0.8.0 and before is retired: every repeat within one kind is `redundant-declaration`.
   expect(diagnostics.filter((d) => d.code === "duplicate-interfaced-declaration")).toEqual([]);
   const found = diagnostics.filter((d) => d.code === ExpressP11Issues.RedundantDeclaration);
-  expect(found.every((d) => d.severity === 2), "redundant-declaration is a warning").toBe(true);
+  expect(found.every((d) => d.severity === 1), "redundant-declaration is an error").toBe(true);
   return { found };
 }
 
@@ -177,7 +177,7 @@ describe("redundant-declaration", () => {
     expect(free.found).toHaveLength(0);
   });
 
-  test("short form: entity names are case-significant, type names are not (rulings 2026-10-29/30)", async () => {
+  test("names are compared without regard to case, entity names included (ISO 10303-11:2004 7.1.2; ruling 2026-12-03)", async () => {
     const entities = await check(`
       SCHEMA A;
       ENTITY Mesh;
@@ -190,7 +190,7 @@ describe("redundant-declaration", () => {
       END_ENTITY;
       END_SCHEMA;
     `);
-    expect(entities.found).toHaveLength(0);
+    expect(entities.found).toHaveLength(2);
 
     const types = await check(`
       SCHEMA A;
@@ -657,5 +657,49 @@ describe("redundant-declaration", () => {
     const clashes = duplicates(second);
     expect(clashes).toHaveLength(2);
     expect(clashes.every((d) => String(d.message).includes("'y'"))).toBe(true);
+  });
+
+  describe("implicitly interfaced declarations (11.4; ruling 2026-12-03)", () => {
+    const schema = (name: string, body: string) => `SCHEMA ${name};\n${body}END_SCHEMA;\n`;
+    const listed = "USE FROM foo (e_foo);\nUSE FROM bog (e_bog);\n";
+    const typed = (e: string) => `TYPE bar = INTEGER;\nEND_TYPE;\nENTITY ${e};\n a : bar;\nEND_ENTITY;\n`;
+    const supertyped = (e: string) => `ENTITY bar;\nEND_ENTITY;\nENTITY ${e} SUBTYPE OF (bar);\nEND_ENTITY;\n`;
+    const calling = (e: string) =>
+      `ENTITY ${e};\n a : INTEGER;\nWHERE\nwr1: bar(a) > 0;\nEND_ENTITY;\nFUNCTION bar(x : INTEGER) : INTEGER;\nRETURN (x);\nEND_FUNCTION;\n`;
+    const constant = (e: string) => `CONSTANT\nbar : INTEGER := 1;\nEND_CONSTANT;\nENTITY ${e};\n a : INTEGER;\nWHERE\nwr1: a > bar;\nEND_ENTITY;\n`;
+    const ruled = (e: string) => `ENTITY ${e};\nEND_ENTITY;\nRULE bar FOR (${e});\nWHERE\nwr1: SIZEOF(${e}) > 0;\nEND_RULE;\n`;
+
+    test("two defined data types of one name, each implicitly interfaced, are reported at the schema name", async () => {
+      const source = schema("foo", typed("e_foo")) + schema("bog", typed("e_bog")) + schema("c", listed);
+      const { found } = await check(source);
+      expect(found.map((d) => d.message)).toEqual([
+        "TYPE 'bar' is declared in foo and in bog; both are visible in c, and a declaration whose name repeats another declaration of the same kind is redundant.",
+      ]);
+      expect(found[0].range.start.line).toBe(lineOf(source, "SCHEMA c;"));
+    });
+
+    test("two supertypes of one name, each implicitly interfaced, are reported", async () => {
+      const { found } = await check(schema("foo", supertyped("e_foo")) + schema("bog", supertyped("e_bog")) + schema("c", listed));
+      expect(found).toHaveLength(1);
+      expect(found[0].message).toContain("ENTITY 'bar' is declared in foo and in bog");
+    });
+
+    test.each([
+      ["functions", calling],
+      ["constants", constant],
+      ["rules", ruled],
+    ])("implicitly interfaced %s of one name are not reported", async (_kind, body) => {
+      const { found } = await check(schema("foo", body("e_foo")) + schema("bog", body("e_bog")) + schema("c", listed));
+      expect(found).toEqual([]);
+    });
+
+    test("an implicitly interfaced declaration does not contend with a local or an interfaced one", async () => {
+      const local = await check(schema("foo", supertyped("e_foo")) + schema("c", "USE FROM foo (e_foo);\nENTITY bar;\nEND_ENTITY;\n"));
+      expect(local.found).toEqual([]);
+      const interfaced = await check(
+        schema("foo", supertyped("e_foo")) + schema("bog", "ENTITY bar;\nEND_ENTITY;\n") + schema("c", "USE FROM foo (e_foo);\nUSE FROM bog (bar);\n")
+      );
+      expect(interfaced.found).toEqual([]);
+    });
   });
 });

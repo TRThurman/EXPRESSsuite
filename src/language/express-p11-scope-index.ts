@@ -35,16 +35,16 @@ import {
  *   2026-10-30: the clause wins).
  * - `clashesIn` is `Clash`: one name, two or more different declarations of
  *   one kind. One declaration reached by several routes counts once (10.1 b,
- *   second sentence). Implicit interfaces (11.4) bring no identifier and play
- *   no part.
+ *   second sentence). Implicitly interfaced entity and defined data types
+ *   (11.4) are grouped among themselves only (`clashesAmong`); implicitly
+ *   interfaced declarations of the other kinds play no part.
  *
  * Identifier keys. Each kind of declaration is its own name domain, disjoint
  * from the others, so the key is the kind and the name (project ruling
- * 2026-12-03; 10.1 b counts an identifier once across kinds). Names (project
- * rulings 2026-10-29 and 2026-10-30): in a short form, an entity name is
- * case-significant and every other kind is compared without regard to case;
- * in a long form (schema name ending `_lf`, WG11 N239) every name is compared
- * without regard to case.
+ * 2026-12-03; 10.1 b counts an identifier once across kinds). Names are
+ * compared without regard to case in every schema, entity names included
+ * (ISO 10303-11:2004 7.1.2; project ruling 2026-12-03; `key` with
+ * `longForm = true` in the Lean model).
  */
 export type ScopeDeclKind = "ENTITY" | "TYPE" | "FUNCTION" | "PROCEDURE" | "RULE" | "SUBTYPE_CONSTRAINT" | "CONSTANT";
 
@@ -62,6 +62,8 @@ export type ScopeDecl = {
 
 export type ScopeRoute =
   | { kind: "local" }
+  /** Implicitly interfaced (11.4): named in no interface specification of the schema. */
+  | { kind: "implicit" }
   | {
       kind: "use" | "reference";
       spec: Use_clause | Reference_clause;
@@ -305,29 +307,55 @@ export class ExpressP11ScopeIndex {
     const record = this.records.get(schema);
     if (!record) return [];
     const longForm = isLongFormSchemaName(record.name);
-    const groups = new Map<string, ScopeArrival[]>();
-    for (const arrival of this.visibleIn(schema)) {
-      const key = scopeKey(arrival, longForm);
-      const group = groups.get(key);
-      if (group) group.push(arrival);
-      else groups.set(key, [arrival]);
-    }
+    // Visible declarations clash with one another (11.1 to 11.3); implicitly interfaced entity and
+    // defined data types clash only with one another (11.4): an implicit declaration is named on no
+    // line of the schema, so it does not contend with a name the schema declares or interfaces.
     const clashes: ScopeClash[] = [];
-    for (const [key, arrivals] of groups) {
-      const declarations: ScopeDecl[] = [];
-      const seen = new Set<number>();
-      for (const arrival of arrivals) {
-        const id = this.declId(arrival.decl.node);
-        if (seen.has(id)) continue;
-        seen.add(id);
-        declarations.push(arrival.decl);
+    for (const pool of [this.visibleIn(schema), this.implicitNamedTypes(schema)]) {
+      const groups = new Map<string, ScopeArrival[]>();
+      for (const arrival of pool) {
+        const key = scopeKey(arrival);
+        const group = groups.get(key);
+        if (group) group.push(arrival);
+        else groups.set(key, [arrival]);
       }
-      if (declarations.length < 2) continue;
-      clashes.push({ identifier: arrivals[0].effectiveName, key, declarations, arrivals, longForm });
+      for (const [key, arrivals] of groups) {
+        const declarations: ScopeDecl[] = [];
+        const seen = new Set<number>();
+        for (const arrival of arrivals) {
+          const id = this.declId(arrival.decl.node);
+          if (seen.has(id)) continue;
+          seen.add(id);
+          declarations.push(arrival.decl);
+        }
+        if (declarations.length < 2) continue;
+        clashes.push({ identifier: arrivals[0].effectiveName, key, declarations, arrivals, longForm });
+      }
     }
     clashes.sort((left, right) => left.key.localeCompare(right.key));
     this.clashCache.set(schema, clashes);
     return clashes;
+  }
+
+  /**
+   * The entity data types and defined data types that are in the schema's specification
+   * (`specificationOf`) without being visible in it: those implicitly interfaced (11.4).
+   * Implicitly interfaced functions, procedures, constants, rules and subtype constraints
+   * are left out (project ruling 2026-12-03).
+   */
+  private implicitNamedTypes(schema: SchemaDefinition): ScopeArrival[] {
+    const record = this.records.get(schema);
+    if (!record || record.specs.length === 0) return [];
+    const visible = new Set(this.visibleIn(schema).map((arrival) => arrival.decl.node));
+    const specification = this.specificationOf(schema);
+    const arrivals: ScopeArrival[] = [];
+    for (const reached of this.reachableSchemas(record)) {
+      for (const decl of reached.locals) {
+        if (!NAMED_TYPES.has(decl.kind) || visible.has(decl.node) || !specification.has(decl.node)) continue;
+        arrivals.push({ decl, effectiveName: decl.name, route: { kind: "implicit" } });
+      }
+    }
+    return arrivals;
   }
 
   private collectLocals(schema: SchemaDefinition, uri: string): ScopeDecl[] {
@@ -437,9 +465,8 @@ function resolveIn(pool: ExportEntry[], written: string): ExportEntry[] {
 }
 
 /** `key` in lean/ExpressSuite/Interfaces.lean: the kind, then the name as the case rules compare it. */
-function scopeKey(arrival: ScopeArrival, longForm: boolean): string {
-  const name = longForm || arrival.decl.kind !== "ENTITY" ? arrival.effectiveName.toLowerCase() : arrival.effectiveName;
-  return `${arrival.decl.kind} ${name}`;
+function scopeKey(arrival: ScopeArrival): string {
+  return `${arrival.decl.kind} ${arrival.effectiveName.toLowerCase()}`;
 }
 
 export function documentUriOf(node: AstNode): string {

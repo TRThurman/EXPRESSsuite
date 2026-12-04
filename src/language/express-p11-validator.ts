@@ -478,12 +478,12 @@ export class ExpressP11Validator {
    * declaration is redundant if its name duplicates at least one other declaration name
    * of the same kind, in a short form as in a long form. ISO 10303-11:2004 10.1 b, "an
    * identifier may be declared, or explicitly interfaced (see clause 11), once only", is
-   * read per kind. Reported as the warning `redundant-declaration` in every schema in
+   * read per kind. Reported as the error `redundant-declaration` in every schema in
    * whose scope one name denotes two or more different declarations, local or
    * interfaced, of one kind; one declaration reached by several routes counts once
    * (10.1 b, second sentence). Anchored at the local declaration, or at the interface
    * item or specification that brought the declaration in, once per declaration. Decided
-   * by `lean/ExpressSuite/Interfaces.lean` (`clash_iff`, `redundantAt_iff`). Never
+   * by `lean/ExpressSuite/Interfaces.lean` (`clash_iff`, `redundantAt_iff`, `clashAmong_iff` for the implicitly interfaced named data types). Never
    * throws: a failure to compute a scope reports nothing for that schema.
    */
   checkRedundantDeclarations(schema: SchemaDefinition, accept: ValidationAcceptor): void {
@@ -510,7 +510,7 @@ export class ExpressP11Validator {
         return range ? [{ location: { uri: decl.uri, range }, message: `${decl.kind} '${decl.name}' is declared in ${decl.schema}.` }] : [];
       });
       const data: DuplicateDeclarationData = { identifier: clash.identifier, schemas };
-      const severity = "warning";
+      const severity = "error";
       const code = ExpressP11Issues.RedundantDeclaration;
       // One diagnostic per declaration, at its first arrival in this schema (a
       // local declaration, or the first interface line that brings it in); a
@@ -519,10 +519,12 @@ export class ExpressP11Validator {
       for (const decl of clash.declarations) {
         const arrival = clash.arrivals.find((candidate) => candidate.decl.node === decl.node);
         if (!arrival) continue;
-        const target = arrival.route.kind === "local" ? arrival.decl.anchor : (arrival.route.item ?? arrival.route.spec);
+        // An implicitly interfaced declaration (11.4) is named on no line of the schema: the schema name carries it.
+        const target =
+          arrival.route.kind === "local" ? arrival.decl.anchor : arrival.route.kind === "implicit" ? schema : (arrival.route.item ?? arrival.route.spec);
         if (anchored.has(target)) continue;
         anchored.add(target);
-        if (arrival.route.kind === "local") accept(severity, message, { node: target, property: "name", code, data, relatedInformation });
+        if (arrival.route.kind !== "use" && arrival.route.kind !== "reference") accept(severity, message, { node: target, property: "name", code, data, relatedInformation });
         else accept(severity, message, { node: target, code, data, relatedInformation });
       }
     }

@@ -150,9 +150,16 @@ standard VS Code **Problems** view:
   read per kind). A declaration is redundant if its name duplicates at least
   one other declaration name of the same kind (project ruling, 2026-12-03), in
   a short form as in a long form, whatever the text of the declarations.
-  `redundant-declaration` (warning) is reported in every schema in whose scope
-  one name denotes two or more declarations of one kind, whether both are
-  local, one is interfaced, or both arrive through `USE FROM` chains; it is
+  Names are compared without regard to case, entity names included
+  (ISO 10303-11:2004 7.1.2). `redundant-declaration` (error) is reported in
+  every schema in whose scope one name denotes two or more declarations of
+  one kind, whether both are local, one is interfaced, or both arrive
+  through `USE FROM` chains. Two entity data types, or two defined data
+  types, of one name that are both implicitly interfaced (11.4) are reported
+  as well, at the schema name; an implicitly interfaced declaration does not
+  contend with a local or an interfaced one, and implicitly interfaced
+  functions, procedures, constants, rules and subtype constraints are not
+  compared. The finding is
   anchored at the local declaration or at the interface line that brought the
   declaration in, with related information at every declaration. The scope
   follows clause 11: a `USE FROM` re-exports along chains and under renames

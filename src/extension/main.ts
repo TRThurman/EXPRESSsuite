@@ -345,7 +345,7 @@ function registerViewerCommands(context: vscode.ExtensionContext): void {
                     location.range.end.character,
                   ),
                   message,
-                  vscode.DiagnosticSeverity.Warning,
+                  vscode.DiagnosticSeverity.Error,
                 );
                 diagnostic.source = "EXPRESSsuite";
                 diagnostic.code = "redundant-declaration";
