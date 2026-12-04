@@ -2,6 +2,7 @@ import { EmptyFileSystem } from "langium";
 import { validationHelper } from "langium/test";
 import { describe, expect, test } from "vitest";
 import { createExpressP11Services } from "../language/express-module.js";
+import { FIRST_SENTENCE_ATTRIBUTE_LINK_MESSAGE } from "../language/annotation/check.js";
 
 const services = createExpressP11Services(EmptyFileSystem).ExpressP11;
 const validate = validationHelper(services);
@@ -183,6 +184,48 @@ describe("annotation check", () => {
 
   test("attribute link after the first sentence is fine", async () => {
     expect(await codeList(demo(`(*"demo_schema.widget"\nFirst. The <<express:demo_schema.widget.size,size>> follows.\n*)`))).toEqual([]);
+  });
+
+  describe("first-sentence attribute link: entities only (issue 155)", () => {
+    const FAMILY = `ENTITY base_part;\n  span : INTEGER;\nEND_ENTITY;\nENTITY mid_part SUBTYPE OF (base_part);\n  depth : INTEGER;\nEND_ENTITY;\nENTITY top_part SUBTYPE OF (mid_part);\nEND_ENTITY;`;
+
+    test("the message names ISO 10303-2", async () => {
+      const found = await codes(demo(`(*"demo_schema.widget"\nThe <<express:demo_schema.widget.size,size>> is the point. Second.\n*)`));
+      expect(found).toEqual([{ code: "annotation-first-sentence-attribute-link", severity: 2, message: FIRST_SENTENCE_ATTRIBUTE_LINK_MESSAGE }]);
+      expect(FIRST_SENTENCE_ATTRIBUTE_LINK_MESSAGE).toBe(
+        "The first sentence is not compliant with ISO 10303-2 because it includes a link to an attribute; it should describe the declaration alone."
+      );
+    });
+
+    test("an entity's first sentence that links attributes inherited one and two levels up", async () => {
+      const block = `(*"demo_schema.top_part"\nA **top_part** is a <<express:demo_schema.mid_part,mid_part>> whose <<express:demo_schema.base_part.span,span>> exceeds its <<express:demo_schema.mid_part.depth,depth>>. Second.\n*)`;
+      expect(await codeList(demo(block, FAMILY))).toEqual(["annotation-first-sentence-attribute-link", "annotation-first-sentence-attribute-link"]);
+    });
+
+    test("an entity's first sentence that links another entity's attribute", async () => {
+      const block = `(*"demo_schema.gadget"\nA **gadget** is a <<express:support_schema.shape_aspect,shape_aspect>> as large as a <<express:demo_schema.widget.size,size>>. Second.\n*)`;
+      expect(await codeList(demo(block))).toEqual(["annotation-first-sentence-attribute-link"]);
+    });
+
+    // A CONSTANT block precedes the other declarations of a schema (ISO 10303-11 schema_body).
+    const withConstant = (block: string): string =>
+      demo(block).replace("REFERENCE FROM support_schema;\n", "REFERENCE FROM support_schema;\nCONSTANT\n  widget_limit : INTEGER := 10;\nEND_CONSTANT;\n");
+    const withDeclaration =
+      (declaration: string) =>
+      (block: string): string =>
+        demo(block, declaration);
+
+    test.each([
+      ["function", "widget_area", withDeclaration(`FUNCTION widget_area (w : widget) : INTEGER;\n  RETURN (w.size);\nEND_FUNCTION;`)],
+      ["procedure", "widget_reset", withDeclaration(`PROCEDURE widget_reset (VAR w : widget);\nEND_PROCEDURE;`)],
+      ["type", "widget_count", withDeclaration(`TYPE widget_count = INTEGER;\nEND_TYPE;`)],
+      ["enumeration type", "widget_kind", withDeclaration(`TYPE widget_kind = ENUMERATION OF (small, large);\nEND_TYPE;`)],
+      ["constant", "widget_limit", withConstant],
+      ["subtype constraint", "widget_family", withDeclaration(`SUBTYPE_CONSTRAINT widget_family FOR widget;\n  ABSTRACT SUPERTYPE;\nEND_SUBTYPE_CONSTRAINT;`)],
+    ])("%s: a first sentence that links an attribute draws nothing", async (_kind, name, text) => {
+      const block = `(*"demo_schema.${name}"\nThe <<express:demo_schema.widget.size,size>> of a widget. Second.\n*)`;
+      expect(await codeList(text(block))).toEqual([]);
+    });
   });
 
   test("optional attribute without the sentence", async () => {

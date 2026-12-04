@@ -18,6 +18,19 @@
   rc7 682 (23 before). The long forms have none: a long form is written in
   the language of ISO 10303-11:1994 (Annex G.5), which has no `EXTENSIBLE`,
   `GENERIC_ENTITY` or `BASED_ON`.
+- **`annotation-first-sentence-attribute-link` checks the descriptions of
+  entities only** (issue 155). The first sentence of an entity's description
+  is reported when it links an attribute: one the entity declares, one it
+  inherits from a supertype at any depth, or one of another entity. The
+  descriptions of types, enumeration types, functions, procedures, constants
+  and subtype constraints are no longer checked. The message now reads "The
+  first sentence is not compliant with ISO 10303-2 because it includes a link
+  to an attribute; it should describe the declaration alone." In the 1,347
+  schema files of wg12-step `develop` (6842c6b59), the findings fall from 297
+  to 95. The 202 that go away were on functions (99), types (78), constants
+  (14) and enumeration types (11). The 95 that remain are all on entities:
+  55 link an inherited attribute (46 one level up, 7 two, 2 three), 29
+  another entity's attribute and 11 the entity's own.
 
 ## [0.8.0](https://github.com/TRThurman/EXPRESSsuite/compare/0.7.0...0.8.0) (2026-11-25)
 
