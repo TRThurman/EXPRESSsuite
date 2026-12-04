@@ -215,13 +215,24 @@ function getSignatures(text: string, declarations: Declaration[]): Signature[] {
       declaration: containingDeclaration ?? precedingDeclaration,
     });
   }
+  // The signatures shall be the last entries: from each one to the END statement there is only
+  // white space and further signatures. Walk back from the last; once a signature is followed by
+  // anything else, it and every signature before it are not last.
   for (const declaration of declarations) {
-    const inside = signatures.filter((signature) => signature.declaration === declaration && !signature.misplaced);
-    const last = inside.sort((left, right) => right.start - left.start)[0];
-    if (!last) continue;
-    const tail = sourceWithoutBlockComments.slice(last.end, declaration.end);
+    const inside = signatures
+      .filter((signature) => signature.declaration === declaration && !signature.misplaced)
+      .sort((left, right) => right.start - left.start);
     const expectedEnd = new RegExp(`^\\s*END_${declaration.kind}\\s*;\\s*$`, "i");
-    last.notLast = !expectedEnd.test(tail);
+    let next: number | undefined;
+    let trailing = true;
+    for (const signature of inside) {
+      if (trailing) {
+        const tail = sourceWithoutBlockComments.slice(signature.end, next ?? declaration.end);
+        trailing = next === undefined ? expectedEnd.test(tail) : /^\s*$/.test(tail);
+      }
+      signature.notLast = !trailing;
+      next = signature.start;
+    }
   }
   return signatures;
 }
