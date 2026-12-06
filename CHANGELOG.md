@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Dependencies
+
+- Development only, not in the `.vsix`:
+  - Lean 4 v4.32.0 to v4.36.0 (`lean/lean-toolchain`), the toolchain that
+    checks the proofs in `lean/`. The lemmas 4.36.0 deprecates are renamed
+    in `Interfaces.lean` (`if_true`, `if_false` and `if_neg` to `ite_true`,
+    `ite_false` and `ite_eq_right`); no statement changes. Every proof still
+    checks. Ten theorems now depend on all three of `propext`,
+    `Classical.choice` and `Quot.sound`, where on v4.32.0 they depended on
+    fewer; these are still the only axioms `lean/check.sh` admits.
+
 ## [0.9.0](https://github.com/TRThurman/EXPRESSsuite/compare/0.8.0...0.9.0) (2026-12-04)
 
 ### Changes to the findings of an existing workspace
