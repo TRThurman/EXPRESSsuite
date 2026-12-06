@@ -190,7 +190,7 @@ theorem mem_step {ws : Workspace} {F : Table} {s : String} {j : Item} :
         refine ⟨sp, hsp, ?_⟩
         by_cases hm : sp.mode = .use
         · refine ⟨hm, ?_⟩
-          simp only [hm, if_true] at hj
+          simp only [hm, ite_true] at hj
           split at hj
           · exact Or.inl ⟨by assumption, hj⟩
           · rename_i l hl
@@ -205,7 +205,7 @@ theorem mem_step {ws : Workspace} {F : Table} {s : String} {j : Item} :
     · right
       apply List.mem_flatMap.mpr
       refine ⟨sp, hsp, ?_⟩
-      simp only [hm, if_true]
+      simp only [hm, ite_true]
       rcases hr with ⟨hi, hj⟩ | ⟨l, p, hl, hp, hjp⟩
       · simp [hi, hj]
       · simp only [hl]
@@ -410,7 +410,7 @@ theorem mem_visibleIn_iff {ws : Workspace} {E : Table}
         exact Visible.decl hs hd
       · obtain ⟨sp, hsp, hj⟩ := List.mem_flatMap.mp hflat
         by_cases hm : sp.mode = .use
-        · simp only [hm, if_true] at hj
+        · simp only [hm, ite_true] at hj
           split at hj
           · exact Visible.useAll hs hsp hm (by assumption) ((hE _ _).mp hj)
           · rename_i l hl
@@ -421,7 +421,7 @@ theorem mem_visibleIn_iff {ws : Workspace} {E : Table}
             cases h : sp.mode with
             | use => exact absurd h hm
             | ref => rfl
-          simp only [hm, if_false] at hj
+          simp only [hm, ite_false] at hj
           split at hj
           · exact Visible.refAll hs hsp href (by assumption) ((mem_referenceableIn_iff hE).mp hj)
           · rename_i l hl
@@ -438,25 +438,25 @@ theorem mem_visibleIn_iff {ws : Workspace} {E : Table}
       unfold visibleIn
       simp only [hs]
       refine List.mem_append.mpr (Or.inr (List.mem_flatMap.mpr ⟨_, hsp, ?_⟩))
-      simp only [hm, if_true, hi]
+      simp only [hm, ite_true, hi]
       exact (hE _ _).mpr hex
     | useItem hs hsp hm hl hp hex hn =>
       unfold visibleIn
       simp only [hs]
       refine List.mem_append.mpr (Or.inr (List.mem_flatMap.mpr ⟨_, hsp, ?_⟩))
-      simp only [hm, if_true, hl]
+      simp only [hm, ite_true, hl]
       exact List.mem_flatMap.mpr ⟨_, hp, mem_pick.mpr ⟨_, (hE _ _).mpr hex, hn, rfl⟩⟩
     | refAll hs hsp hm hi href =>
       unfold visibleIn
       simp only [hs]
       refine List.mem_append.mpr (Or.inr (List.mem_flatMap.mpr ⟨_, hsp, ?_⟩))
-      simp only [hm, hi, eq_false (show ¬ Mode.ref = Mode.use by decide), if_false]
+      simp only [hm, hi, eq_false (show ¬ Mode.ref = Mode.use by decide), ite_false]
       exact (mem_referenceableIn_iff hE).mpr href
     | refItem hs hsp hm hl hp href hn =>
       unfold visibleIn
       simp only [hs]
       refine List.mem_append.mpr (Or.inr (List.mem_flatMap.mpr ⟨_, hsp, ?_⟩))
-      simp only [hm, hl, eq_false (show ¬ Mode.ref = Mode.use by decide), if_false]
+      simp only [hm, hl, eq_false (show ¬ Mode.ref = Mode.use by decide), ite_false]
       exact List.mem_flatMap.mpr ⟨_, hp, mem_pick.mpr ⟨_, (mem_referenceableIn_iff hE).mpr href, hn, rfl⟩⟩
 
 /-! ## Clash: one identifier, two declarations -/
@@ -638,13 +638,13 @@ theorem visible_of_listed {ws : Workspace} {E : Table}
   obtain ⟨l, p, j, hl, hp, hj, hn, rfl⟩ := mem_listedItems.mp hi
   unfold poolOf at hj
   by_cases hm : sp.mode = .use
-  · simp only [hm, if_true] at hj
+  · simp only [hm, ite_true] at hj
     exact Visible.useItem hs hsp hm hl hp ((hE _ _).mp hj) hn
   · have href : sp.mode = .ref := by
       cases h : sp.mode with
       | use => exact absurd h hm
       | ref => rfl
-    simp only [hm, if_false] at hj
+    simp only [hm, ite_false] at hj
     exact Visible.refItem hs hsp href hl hp ((mem_referenceableIn_iff hE).mp hj) hn
 
 /-- What the check accepts is visible. -/
@@ -729,7 +729,7 @@ theorem accepted_of_visible {ws : Workspace} {E : Table}
     apply closed
     refine viaSpec _ hsp _ hid ?_
     simp only [wholeOrListed, hl]
-    exact mem_listedItems.mpr ⟨_, _, _, hl, hp, by simp only [poolOf, hm, if_true]; exact (hE _ _).mpr hex, hn, rfl⟩
+    exact mem_listedItems.mpr ⟨_, _, _, hl, hp, by simp only [poolOf, hm, ite_true]; exact (hE _ _).mpr hex, hn, rfl⟩
   | refAll hs' hsp hm hi href =>
     rw [hs] at hs'; cases hs'
     rcases href with ⟨schr, d', hr, hd', -, rfl⟩ | hex
@@ -747,7 +747,7 @@ theorem accepted_of_visible {ws : Workspace} {E : Table}
     refine viaSpec _ hsp _ hid ?_
     simp only [wholeOrListed, hl]
     exact mem_listedItems.mpr ⟨_, _, _, hl, hp,
-      by rw [poolOf, if_neg (by rw [hm]; decide)]; exact (mem_referenceableIn_iff hE).mpr href, hn, rfl⟩
+      by rw [poolOf, ite_eq_right (by rw [hm]; decide)]; exact (mem_referenceableIn_iff hE).mpr href, hn, rfl⟩
 
 /-- `reference-statement-missing`: the check reports a reference in s to a declaration d
     of another schema t, of a checked kind, exactly when no item visible in s (`Visible`,
